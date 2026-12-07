@@ -31,6 +31,14 @@ export const formatTimeOnly = (dateInput) => {
   }).format(date);
 };
 
+// The value a datetime-local input expects, in the guest's own timezone. One helper, so
+// the picker and the booking form can never disagree about the time they are holding.
+export const toLocalInput = (dateInput) => {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+};
+
 // Compact elapsed time, e.g. "48s", "3m 20s", "1h 4m"
 export const formatDuration = (ms) => {
   if (!ms || ms < 1000) return 'just now';

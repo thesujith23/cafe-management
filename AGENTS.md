@@ -88,12 +88,122 @@ New console work follows the same shape: a component in that folder, props in, n
 
 The landing page at `/` is the introduction to the brand. It has an arched café window with layered
 parallax that follows the pointer, a light switch that changes the time of day between morning, golden
-hour and dusk, a scrubbing rail through the service story, a gallery, and a booking form. At the end, the
-window itself opens outward and the page travels into the café, handing over to `/cafe`.
+hour and dusk, the four-step order told as a rail that pans sideways as you scroll, a food carousel that
+turns the same way, and a booking room you pick a table and a time in. At the end, the window itself opens
+outward and the page travels into the café, handing over to `/cafe`.
 
-The café room at `/cafe` is the 3D scene: a planted courtyard, a counter with staff, tables, a concealed
-kitchen and a live order board. Tables in the scene can be clicked, guests are animated from the counter to
-their table as orders progress, and the whole room serves as the public display for the dining area.
+The ordering section is **the docket**, not another drawing of the room. `GuestJourney.jsx` is a pinned
+260vh wrapper (sticky 100vh stage on ≥1101px) holding one paper receipt under a brass clip on the counter:
+four rows, pre-printed and blank so nothing jumps as it fills. The landing paint loop writes `--how-p` on
+`.lwc-how-pin` the way it writes `--hero-p` and `--gal-a`, and marks each `.lwc-docket-row` as
+`data-printed` once the scroll reaches it; that attribute is what runs the row's print-in and its stamp
+(`Opened`, `Paid`, `In the pan`, `Ready`), so each animation happens once instead of restarting. A pointer
+listener writes `--mx` / `--my` on the same pin, and the tiled wall, the ghost numeral, the ticket line and
+the shelf read it at different rates. Flat fills, one ink line, hard shadows, `--pop` overshoot on the
+stamps; the only gradients are the lamp glow and the counter's light pool. Copy stays at four labels and
+four lines of six to eight words, the guest-menu link lives in row 04, and Finnegan looks over the docket's
+bottom edge (removable). Below 1101px and under `prefers-reduced-motion` the pin is off and every row and
+stamp is shown already printed — do not bring back a sideways track, a per-station `--sp`, a ruler or four
+separate scene drawings.
+
+The booking section is `FloorPlanner.jsx`, **the host's chart**: a framed plan with six brass `.lwc-plate`
+buttons pinned at the room's own table positions. Those come from `TABLE_SPOTS` in
+`components/cafe/CafeScene.jsx` — x −7.6 / 0 / 7.6, rows at z 1.2 and 6.3 — normalised to `SPOTS` in the
+component (22 / 50 / 78 across, 45 / 73 down), so TBL-001–003 are the counter row and TBL-004–006 the back
+row. The chart also marks the kitchen and pass along the top, the counter top-right, the courtyard windows
+down the left and the garden outside the right edge. **If a table moves in the 3D room, move it here too**:
+the chart and the walkthrough are the same café. Status lives on the plate: free (bright brass, green dot),
+seated (plate turned flat, dark band), reserved (paper "Held" slip), out of service (plate lifted, empty pin
+hole, "Closed"), and `checking` when the API is unreachable — a normal, pickable plate with a pulsing tag,
+so a dead socket never traps a guest. Picking lifts the plate, dims the rest and clips its number into
+`.lwc-reserve-slot`; the reservation card then takes the time. Two steps sit above the chips from
+`serviceSlots(profile.hours)`; the button opens `BookingModal` with both the table and the slot —
+`openBooking(tableId, startsAt)` in the landing page, `initialStartsAt` in the modal — and `toLocalInput` in
+`utils/formatters.js` is still the only place a `datetime-local` string is built. A pick that goes stale
+releases during render and says why. **Never describe the room as "four inside, two in the garden"**: all
+six tables are inside; the garden is outside the windows.
+
+Below 720px the header's five links collapse into a 44px menu button that opens a paper sheet from the
+right (section links with one-line descriptions, the book CTA, and the live floor line). It locks the
+page, keeps Tab inside, closes on Escape or the scrim, and returns focus to the button.
+
+The café room at `/cafe` is the 3D scene: a planted courtyard, a counter with staff, six tables in two rows
+of three, a concealed kitchen and a live order board. Tables in the scene can be clicked, guests are
+animated from the counter to their table as orders progress, and the whole room serves as the public display
+for the dining area. **It is the real café, built to scale**: `TABLE_SPOTS` in `CafeScene.jsx` is the table
+layout, and the booking chart on the landing page is drawn from those same numbers — treat that plan as the
+source of truth in both places rather than inventing a second café.
+
+A first-time visitor can take a **guided tour** of that room: six stops that glide the same orthographic
+camera to the whole room, a table in the back row, the counter, the kitchen and the pass, and wait for Next
+rather than advancing on their own. The copy states the premise out loud — stop 01 is "This is our real
+room.", stop 02 is "Six tables, two rows of three." — so the room reads as the café rather than as a demo
+scene. Keep that framing, and never split the six tables into a garden: all of them are inside. The stops are data in `client/src/config/cafeTourStops.js`; the card is
+`CafeTour.jsx`; the camera work is the `tourView` branch in `CafeScene.jsx`, which outranks an order focus
+and a click so the guide never fights the room. It opens automatically on every visit, a moment after the room's opening glide (later when arriving from
+the landing window), and it yields if the visitor has already clicked a table, the counter or the kitchen.
+There is no "seen" flag any more, and no separate first-visit card: the guide is the only arrival card.
+A "Guided tour" quick action replays it.
+
+The guide card is a cartoon field guide: Finnegan (`FoxGuide.jsx`, drawn flat with the same palette as
+`common/fox/FoxFaceIcon`) stands in one prop per stop inside an 88px ticket stub with the stop number
+stamped in its corner, and the copy sits in its own paper bubble with a tail joining the two. On a
+desktop it docks bottom-left (460px, `--cafe-card-inset`) so the room's centre stays clear; between 621px
+and 900px it centres, and at 620px and below it is a bottom sheet with a 64px stub. Everything that
+moves — the rise, the hop, the stamp, the staggered copy, the drawn underline, the pips, the bob, the
+blink, the ear twitch, the steam, the bell, the paw — is CSS and stands still under reduced motion. Keep
+**one** arrival card: opening the guide at mount means no intro card may ever share the slot again. All
+stops must stay about two sentences (~180 characters), or the card grows tall enough to cover what it
+is pointing at. The card focuses its heading on arrival (not per stop), and Escape/Hide returns focus to
+the room canvas.
+
+**Art direction lives at the top of `styles/design-system.css`.** One palette, one card surface, three
+typefaces: Bricolage Grotesque for display, Instrument Sans for reading, DM Mono for labels and numbers
+only, and Newsreader italic for the single editorial line per screen. Fox orange (`--lw-guide`) means "the
+guide is talking" and nothing else. The café page's headings use the display face too; the Georgia rules
+left in `cafe-world.css` belong to staff screens that are no longer reachable.
+
+Landing sections fade in through `[data-reveal]` plus `.is-in`, driven by one `IntersectionObserver` in
+`ProjectLandingPage`. Those sections are hidden until the class lands, so only use `data-reveal` on
+sections further down the page, never on the hero or on anything above the fold. The only variant is
+`data-reveal="stagger"` (children rise in sequence). **Never put a clip-path or mask on the element that
+carries `data-reveal`**: a clipped element reports 0% intersection, the observer never adds `.is-in`, and
+it stays invisible forever. The cutaway's curtain is the pattern to copy — `.lwc-cut-wipe` is a child that
+clips, and `.lwc-cut.is-in` opens it.
+
+On a desktop (≥901px) the hero is pinned inside `.lwc-hero-pin` for 124vh of travel, and the existing
+`--hero-p` variable drives the door leaf, the sill plate, the glass sheen and the three title lines as you
+scroll. The paint loop measures travel as pin height minus one viewport, so `--hero-p` reaches 1 exactly
+when the pin releases instead of leaving a held-but-empty tail. Phones do not pin. The `FoodTurntable` section between the intro and Visit is **the food, turned**: the four plated dishes
+(thali, dosa, cold coffee, brownie) as the café's own menu photos on a CSS-3D drum of four faces, 90°
+apart, inside a pinned wrapper. The paint loop writes `--gal-a` (0° → −270°) against the pin exactly as
+it writes `--hero-p`, so the hero and the drum are the only scroll-scrubbed elements on the page. Each
+face carries its own caption inside the frame and no caption is ever hover-only — the old gallery hid
+the descriptions until hover, which left phones with titles over half-dark photos. There is no
+click-to-zoom: the turn is the interaction, so nothing important sits behind a tap. Behind the drum is
+`.lwc-pass-wall`, the kitchen it comes out of: tiled wall, warm aperture, a brass ticket line with three
+hanging slips, shelves of jars and plates, a light shaft and a counter edge with a light pool and contact
+shadow under the drum, all reading `--gal-p` (0 → 1, written beside `--gal-a`) so the wall drifts at a
+different rate than the tray turns. It is decoration: `pointer-events: none`, never over the photos, and
+hidden below 901px. Below 901px the
+drum is a native scroll-snap photo strip, and under reduced motion a still 2×2 grid. The pass elevation
+this replaced was a fourth drawing of a room the page already shows three times, so do not bring
+another view of the room back into this slot.
+
+The Visit map is drawn in the page too — no key, no embed, no cookies — and it is an aerial view rather
+than a diagram: tarmac with seams and speckle, kerbs with a lit and a shaded edge, cars seen from above,
+pitched tiled roofs with chimneys, skylights and AC units, the café under its own roof with the striped
+awning spread over the pavement, and a garden with mown stripes, layered tree canopies, a stone-edged
+pond and two parasols. Every shadow falls the same way, because the light does. A trace of film grain
+sits over the drawing; a walking route with a two-minute chip, street names, compass and scale, and a
+live "n FREE" dot fed by the same `floor` data as the hero finish the plan. It is also operable: parking, the green door and the garden gate are
+`role="button"` hotspots (Enter/Space/Escape, focus ring on the drawn ring) that describe themselves in a
+small note card, and the plan zooms ± with a reset through a transform on one group. The SVG is
+`role="group"`, never `role="img"`, because `img` would flatten the hotspots out of the accessibility
+tree. The figure is fed by `VisitSection`'s `floor` prop; keep the `<title>`/`<desc>` narration describing
+the plan and the route. Do not put a "tap a marker for details" hint or a "not to scale" caption back:
+the legend, the scale bar and the pulsing marker already say it, and the map is meant to be looked at
+rather than read.
 
 Both of these are cosmetic and can be changed freely, as long as the arrivals keep working: the mist that
 clears on arrival is drawn with gradients and opacity rather than a full-screen blur filter, because the

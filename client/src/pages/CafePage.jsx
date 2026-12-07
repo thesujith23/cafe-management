@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BellRing, CalendarDays, ChefHat, Coffee, Eye, Flame, HelpCircle, Moon, ShoppingBag, Sun, Trees, Utensils, Waves, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BellRing, CalendarDays, ChefHat, Coffee, Compass, Eye, Flame, HelpCircle, Moon, ShoppingBag, Sun, Trees, Utensils, Waves, X } from 'lucide-react';
 import { tableApi, orderApi } from '../api/apiServices';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { sounds } from '../utils/sound';
 import Modal from '../components/common/Modal';
 import CafeScene from '../components/cafe/CafeScene';
+import CafeTour from '../components/cafe/CafeTour';
+import TOUR_STOPS from '../config/cafeTourStops';
 import '../styles/cafe-world.css';
 
 const FALLBACK_TABLES = Array.from({ length: 6 }, (_, index) => ({
@@ -88,6 +90,8 @@ const CafePage = () => {
   const canWorkOrdersRef = useRef(false);
   canWorkOrdersRef.current = ['owner', 'counter', 'kitchen'].includes(user?.role);
   const [helpOpen, setHelpOpen] = useState(false);
+  // There is one arrival card, and it is the guide: it opens on every visit, so the
+  // room never has to explain itself twice from the same corner of the screen.
   // Day is the room's default; the choice is remembered per browser so someone who
   // prefers the evening room is not sent back into morning light on every visit.
   const [ambientMode, setAmbientMode] = useState(() => {
@@ -137,6 +141,18 @@ const CafePage = () => {
   const incomingOrderTimer = useRef(null);
   const sceneFocusTimer = useRef(null);
   const arrivalDoneRef = useRef(false);
+  // The guide: null means nobody is being shown around, a number is the stop on screen.
+  const [tourStep, setTourStep] = useState(null);
+  // Room panels: opening one moves focus in, Escape closes it and hands focus back.
+  const tableChoiceRef = useRef(null);
+  const stationPopupRef = useRef(null);
+  // If the renderer never mounts, say so instead of leaving an empty room.
+  const [sceneReady, setSceneReady] = useState(true);
+  // Set the moment anyone touches the room, so the offer never interrupts.
+  const tourTouchedRef = useRef(false);
+  // Captured once: the arrival effect clears the router state a couple of seconds in,
+  // and the guide should not be scheduled a second time when that happens.
+  const arrivedFromLandingRef = useRef(Boolean(location.state?.fromLandingRide));
 
   useEffect(() => {
     if (!location.state?.fromLandingRide) return undefined;
@@ -156,6 +172,74 @@ const CafePage = () => {
       document.body.classList.remove('cafe-airlock-ready');
     };
   }, [location.state, navigate]);
+
+  // The walkthrough is part of arriving: it opens on every visit, a moment after the
+  // room's opening glide, unless the visitor has already taken the wheel by clicking a
+  // table, the counter or the kitchen.
+  useEffect(() => {
+    const delay = arrivedFromLandingRef.current ? 2400 : 1400;
+    const timer = window.setTimeout(() => {
+      if (tourTouchedRef.current) return;
+      setTourStep(0);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const closeTourAndFocusRoom = useCallback(() => {
+    setTourStep(null);
+    // A timer, not a frame: the card's button unmounts with the card, and a background
+    // tab throttles requestAnimationFrame to nothing.
+    window.setTimeout(() => {
+      document.querySelector('.cafe-three-canvas')?.focus({ preventScroll: true });
+    }, 90);
+  }, []);
+
+  // Escape closes whichever room panel is open and returns focus to the canvas, the
+  // same way Escape closes the guide. Clicking the backdrop already does the rest.
+  useEffect(() => {
+    if (!selectedTableForAction && !stationPopup) return undefined;
+    const panel = selectedTableForAction ? tableChoiceRef.current : stationPopupRef.current;
+    panel?.focus({ preventScroll: true });
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      if (selectedTableForAction) setSelectedTableForAction(null);
+      else setStationPopup(null);
+      window.setTimeout(() => {
+        document.querySelector('.cafe-three-canvas')?.focus({ preventScroll: true });
+      }, 90);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedTableForAction, stationPopup]);
+
+  // A failed renderer is a blank page otherwise: after the first beat, check that the
+  // canvas actually mounted and offer the two things a guest can still do.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!document.querySelector('.cafe-three-canvas')) setSceneReady(false);
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const startTour = useCallback(() => {
+    window.clearTimeout(sceneFocusTimer.current);
+    setStationPopup(null);
+    setSelectedTableForAction(null);
+    setSceneFocus(null);
+    setSceneFocusStage('');
+    setTourStep(0);
+  }, []);
+
+  const endTour = closeTourAndFocusRoom;
+
+  const nextTourStop = useCallback(() => {
+    setTourStep((step) => (step === null ? null : Math.min(TOUR_STOPS.length - 1, step + 1)));
+  }, []);
+
+  const backTourStop = useCallback(() => {
+    setTourStep((step) => (step === null ? null : Math.max(0, step - 1)));
+  }, []);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -279,6 +363,9 @@ const CafePage = () => {
   };
 
   const beginSceneShowcase = useCallback((place, tableId = null, point = null) => {
+    // A click is the visitor taking the wheel: the guide steps aside first.
+    tourTouchedRef.current = true;
+    setTourStep(null);
     window.clearTimeout(sceneFocusTimer.current);
     setStationPopup(null);
     setSelectedTableForAction(null);
@@ -311,6 +398,8 @@ const CafePage = () => {
   }, []);
 
   const handleSceneTableClick = useCallback((tableId) => {
+    tourTouchedRef.current = true;
+    setTourStep(null);
     window.clearTimeout(sceneFocusTimer.current);
     setSceneFocus(null);
     setSceneFocusStage('returning');
@@ -320,6 +409,8 @@ const CafePage = () => {
   }, []);
 
   const openStationPopup = useCallback((station) => {
+    tourTouchedRef.current = true;
+    setTourStep(null);
     window.clearTimeout(sceneFocusTimer.current);
     setSceneFocus(null);
     setSceneFocusStage('returning');
@@ -537,9 +628,25 @@ const CafePage = () => {
       ? { title: 'Look at this table', detail: 'Held for a booking · nobody seated' }
       : { title: 'Look at this table', detail: 'Free right now · nobody seated' };
 
+  // The stop on screen, resolved into something the scene can fly to. The step number
+  // is part of the view so stepping between two room stops still re-frames the room.
+  const tourView = tourStep !== null && TOUR_STOPS[tourStep]
+    ? { ...TOUR_STOPS[tourStep].view, step: tourStep }
+    : null;
+
   return (
-    <main className={'cafe-world-page cafe-world-3d' + (location.state?.fromLandingRide ? ' is-riding-in' : '') + (ambientMode === 'night' ? ' is-night' : '')}>
-      <CafeScene tables={tables} orders={orders} onSelectTable={handleSceneTableClick} onSelectStation={openStationPopup} onSelectSceneFeature={beginSceneShowcase} onSceneFocusStage={handleSceneFocusStage} sceneFocus={sceneFocus} onGuestCompleted={completeGuestOrder} kitchenFocusOrder={kitchenViewOrder} onKitchenCameraStage={handleKitchenCameraStage} ambientMode={ambientMode} />
+    <main className={'cafe-world-page cafe-world-3d' + (location.state?.fromLandingRide ? ' is-riding-in' : '') + (ambientMode === 'night' ? ' is-night' : '') + (tourStep !== null ? ' is-touring' : '')}>
+      {!sceneReady && (
+        <div className="cafe-world-fallback" role="status">
+          <strong>The 3D room cannot open in this browser.</strong>
+          <span>Everything else still works: order from the card on your table, or book a table from the home page.</span>
+          <div>
+            <Link to="/">Book a table</Link>
+            <button type="button" onClick={() => setHelpOpen(true)}>How it works</button>
+          </div>
+        </div>
+      )}
+      <CafeScene tables={tables} orders={orders} onSelectTable={handleSceneTableClick} onSelectStation={openStationPopup} onSelectSceneFeature={beginSceneShowcase} onSceneFocusStage={handleSceneFocusStage} sceneFocus={sceneFocus} onGuestCompleted={completeGuestOrder} kitchenFocusOrder={kitchenViewOrder} onKitchenCameraStage={handleKitchenCameraStage} ambientMode={ambientMode} tourView={tourView} />
       {location.state?.fromLandingRide && <div className="cafe-airlock-fabric" aria-hidden="true" />}
       {/* The room fades up through a cool haze; arriving from the landing ride already
           has its own airlock reveal, so the two never stack. */}
@@ -547,16 +654,20 @@ const CafePage = () => {
       {/* Visible shortcuts: the scene is discoverable by clicking, but nobody should have to guess
           how to get out of it or where the staff side lives. */}
       <div className="cafe-quick-actions" role="group" aria-label="Café room shortcuts">
-        <Link className="cafe-quick-link" to="/">
+        <Link className="cafe-quick-link" to="/" aria-label="Home">
           <ArrowLeft size={15} />
           <span>Home</span>
         </Link>
-        <button type="button" onClick={() => openStationPopup('kitchen')}>
+        <button type="button" onClick={startTour} aria-label="Open the guided walkthrough">
+          <Compass size={15} />
+          <span>Guided tour</span>
+        </button>
+        <button type="button" onClick={() => openStationPopup('kitchen')} aria-label={`Kitchen queue${visibleOrders.length ? `, ${visibleOrders.length} orders` : ''}`}>
           <ShoppingBag size={15} />
           <span>Kitchen queue</span>
           {visibleOrders.length > 0 && <b>{visibleOrders.length}</b>}
         </button>
-        <button type="button" onClick={() => setHelpOpen(true)}>
+        <button type="button" onClick={() => setHelpOpen(true)} aria-label="How it works">
           <HelpCircle size={15} />
           <span>How it works</span>
         </button>
@@ -564,23 +675,46 @@ const CafePage = () => {
           type="button"
           className={ambientMode === 'night' ? 'is-night' : ''}
           aria-pressed={ambientMode === 'night'}
+          aria-label="Switch between morning and evening light"
           onClick={toggleAmbient}
         >
           {ambientMode === 'night' ? <Sun size={15} /> : <Moon size={15} />}
           <span>{ambientMode === 'night' ? 'Morning light' : 'Evening light'}</span>
         </button>
-        <span className="cafe-quick-hint">Click a table to seat or order · keys 1–6</span>
+        <span className="cafe-quick-hint" title="Staff shortcut: keys 1–6 pick a table">
+          Tap a table to see it
+        </span>
       </div>
+      {/* The colours only mean something with a key beside them. */}
+      <div className="cafe-floor-legend" aria-label="Table status colours">
+        <span><i data-state="available" aria-hidden="true" />Free</span>
+        <span><i data-state="occupied" aria-hidden="true" />Seated</span>
+        <span><i data-state="reserved" aria-hidden="true" />Held</span>
+      </div>
+      {tourStep !== null && (
+        <CafeTour
+          step={tourStep}
+          onNext={nextTourStop}
+          onBack={backTourStop}
+          onClose={endTour}
+          onOrder={() => {
+            endTour();
+            openTable(tables[0]?.tableId || 'TBL-001');
+          }}
+        />
+      )}
       <Modal isOpen={helpOpen} onClose={() => setHelpOpen(false)} title="How this café room works" maxWidth="max-w-md">
         <ul className="cafe-help-list">
+          <li><strong>This is the real room.</strong><span>A to-scale model of the café: the same six tables in two rows of three, the same counter, pass and kitchen, updated live.</span></li>
           <li><strong>Seat a guest or take an order.</strong><span>Click any table — or press keys 1–6 — then choose “Watch animation” or “Order food”.</span></li>
           <li><strong>Look around.</strong><span>Click the kitchen, the counter, a table or the garden to watch that part of the café.</span></li>
+          <li><strong>Never been here?</strong><span>“Guided tour” walks you through the room in six slow stops — use ← and → to step through, Esc to leave.</span></li>
           <li><strong>Work the queue.</strong><span>New orders ring the bell at the corner. Open “Kitchen queue” to accept, cook and finish them.</span></li>
           <li><strong>Two kinds of visitors.</strong><span>Guests order from their table with no sign-in. Staff sign in for the counter console or the kitchen board.</span></li>
         </ul>
         <p className="cafe-help-foot">Nothing here changes a real order unless you are signed in as staff.</p>
       </Modal>
-      {selectedTableForAction && <aside className="cafe-table-choice" role="dialog" aria-label={`${selectedTableName} options`}>
+      {selectedTableForAction && <aside ref={tableChoiceRef} tabIndex={-1} className="cafe-table-choice" role="dialog" aria-label={`${selectedTableName} options`}>
         <button type="button" className="cafe-table-choice-close" aria-label="Close table options" onClick={() => setSelectedTableForAction(null)}><X size={16} /></button>
         {/* The room states the same status the landing page and the console count, so a
             guest is never told a taken table is theirs. */}
@@ -614,7 +748,7 @@ const CafePage = () => {
         <button type="button" className="cafe-arrival-dismiss" aria-label="Dismiss new order notification" onClick={() => { setIncomingOrder(null); window.clearTimeout(incomingOrderTimer.current); }}><X size={16} /></button>
       </aside>}
       {stationPopup && <div className="cafe-popover-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStationPopup(null); }}>
-        <section className={`cafe-station-popover ${stationPopup === 'menu' ? 'menu-popover' : 'service-popover'}`} role="dialog" aria-modal="true" aria-labelledby="station-popup-title">
+        <section ref={stationPopupRef} tabIndex={-1} className={`cafe-station-popover ${stationPopup === 'menu' ? 'menu-popover' : 'service-popover'}`} role="dialog" aria-modal="true" aria-labelledby="station-popup-title">
           <header><span className="station-icon kitchen">{stationPopup === 'kitchen' ? <ChefHat size={17} /> : stationPopup === 'menu' ? <Coffee size={17} /> : stationPopup === 'reservation' ? <CalendarDays size={17} /> : <ShoppingBag size={17} />}</span><div><h2 id="station-popup-title">{stationPopup === 'menu' ? 'Order at your table' : stationPopup === 'reservation' ? 'Reserved table' : 'Counter · ticket desk'}</h2></div><button type="button" aria-label="Close café window" onClick={() => setStationPopup(null)}><X size={18} /></button></header>
           {stationPopup === 'menu' ? openingTableMenu ? <div className="reservation-notice" role="status">Opening your table menu…</div> : tableMenuError ? <div className="reservation-notice" role="alert"><p>{tableMenuError}</p><button type="button" onClick={() => setStationPopup(null)}>Close</button></div> : menuToken ? <iframe className="cafe-menu-frame" title="Little Window Café table menu" src={`/table/${encodeURIComponent(menuToken)}`} /> : null : stationPopup === 'reservation' ? <div className="reservation-notice"><span><CalendarDays size={19} /></span><h3>{reservedTable?.displayName || reservedTable?.tableId}</h3><p>This table is reserved for a future visit. Choose another table to order.</p>{reservedTable?.reservation?.startsAt && <small>{new Date(reservedTable.reservation.startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>}<button type="button" onClick={() => setStationPopup(null)}>Choose another table</button></div> : <div className="order-panel-content">
             <div className="order-filter-bar" role="tablist" aria-label="Filter orders by status">

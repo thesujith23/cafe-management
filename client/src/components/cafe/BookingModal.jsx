@@ -1,27 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, Clock3, Users, X } from 'lucide-react';
 import { tableApi } from '../../api/apiServices';
+import { toLocalInput } from '../../utils/formatters';
 import '../../styles/cafe-world.css';
-
-const toLocalDateTime = (date) => {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-};
 
 const getInitialTime = () => {
   const date = new Date();
   date.setHours(date.getHours() + 2, 0, 0, 0);
-  return toLocalDateTime(date);
+  return toLocalInput(date);
 };
 
-const BookingModal = ({ onClose, onBooked, initialTableId = '' }) => {
-  const [minimumTime] = useState(() => toLocalDateTime(new Date(Date.now() + 60 * 60 * 1000)));
+const BookingModal = ({ onClose, onBooked, initialTableId = '', initialStartsAt = '' }) => {
+  const [minimumTime] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
   const [tables, setTables] = useState([]);
   const [loadingTables, setLoadingTables] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState(null);
-  const [form, setForm] = useState({ customerName: '', customerPhone: '', guests: '2', startsAt: getInitialTime(), tableId: initialTableId, notes: '' });
+  const [form, setForm] = useState({ customerName: '', customerPhone: '', guests: '2', startsAt: initialStartsAt || getInitialTime(), tableId: initialTableId, notes: '' });
 
   useEffect(() => {
     let active = true;

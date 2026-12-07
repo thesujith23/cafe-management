@@ -1540,12 +1540,12 @@ function setupPickup(THREE, scene, orders) {
   return { display, tray, readyFood, readyBeacon };
 }
 
-const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus = null, onGuestCompleted, kitchenFocusOrder = null, onKitchenCameraStage, ambientMode = 'day' }) => {
+const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus = null, onGuestCompleted, kitchenFocusOrder = null, onKitchenCameraStage, ambientMode = 'day', tourView = null }) => {
   const hostRef = useRef(null);
-  const dataRef = useRef({ tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode });
+  const dataRef = useRef({ tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode, tourView });
   useEffect(() => {
-    dataRef.current = { tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode };
-  }, [tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode]);
+    dataRef.current = { tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode, tourView };
+  }, [tables, orders, onSelectTable, onSelectStation, onSelectSceneFeature, onSceneFocusStage, sceneFocus, onGuestCompleted, kitchenFocusOrder, onKitchenCameraStage, ambientMode, tourView]);
 
   useEffect(() => {
     const THREE = window.THREE;
@@ -1565,7 +1565,7 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
     renderer.domElement.className = 'cafe-three-canvas';
-    renderer.domElement.setAttribute('aria-label', 'Interactive three dimensional café. Click a table to watch a guest or order food. Click the kitchen, counter, pond, or trees to watch them in motion. Press 1 to 6 for a table, or O for order status.');
+    renderer.domElement.setAttribute('aria-label', 'A to-scale three-dimensional model of the real Little Window café: six tables in two rows of three, the counter, the pass and the kitchen. Click a table to watch a guest or order food. Click the kitchen, counter, pond, or trees to watch them in motion. Press 1 to 6 for a table, or O for order status.');
     renderer.domElement.tabIndex = 0;
     host.appendChild(renderer.domElement);
 
@@ -1584,6 +1584,9 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
     const cameraTarget = homeCameraTarget.clone();
     camera.lookAt(cameraTarget);
     let cameraTransition = null;
+    // Which stop the guide last pointed at, and when it landed: used for the one-off lift
+    // of the table being described.
+    let tourPulse = { key: '', start: -1 };
     let cameraMode = 'default';
 
     // The room opens slowly: it starts wider, higher and further out than the fixed
@@ -2072,15 +2075,32 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
       const currentOrders = dataRef.current.orders || {};
       const focusOrder = dataRef.current.kitchenFocusOrder;
       const activeSceneFocus = dataRef.current.sceneFocus;
+      const tour = dataRef.current.tourView;
+      // The card and the room point at the same object: when a stop lands on a table, that
+      // table lifts once and settles. Composed in the frame loop, so it costs nothing and
+      // leaves no state behind.
+      const tourKey = tour ? `${tour.step}:${tour.place}:${tour.tableId || ''}` : '';
+      if (tourKey !== tourPulse.key) {
+        tourPulse = { key: tourKey, start: tourKey ? time : -1 };
+      }
+      const tourPulseT = tourPulse.start >= 0 ? Math.min(1, (time - tourPulse.start) / 0.8) : 1;
+      const tourLift = tourPulseT < 1 ? Math.sin(Math.PI * tourPulseT) : 0;
       const sceneFocusKey = activeSceneFocus ? `${activeSceneFocus.place}:${activeSceneFocus.id}` : '';
-      const requestedCameraMode = focusOrder
-        ? focusOrder.preparationStatus === 'ready' ? 'counter' : 'kitchen'
-        : activeSceneFocus ? `showcase:${sceneFocusKey}` : 'default';
+      // The guide outranks an order or a click: while it is talking, nothing else moves
+      // the camera. Ending it hands the room straight back.
+      const requestedCameraMode = tour
+        ? `tour:${tour.step}`
+        : focusOrder
+          ? focusOrder.preparationStatus === 'ready' ? 'counter' : 'kitchen'
+          : activeSceneFocus ? `showcase:${sceneFocusKey}` : 'default';
       if (requestedCameraMode !== cameraMode) {
         cameraMode = requestedCameraMode;
         const destinations = {
           kitchen: { position: new THREE.Vector3(-7.0, 6.7, -2.2), target: new THREE.Vector3(-6.8, 2.6, -12.15), zoom: 2.05, duration: 5 },
           counter: { position: new THREE.Vector3(6.7, 6.8, 2.5), target: new THREE.Vector3(6.7, 2.0, -5.2), zoom: 2.0, duration: 2.4 },
+          // The pass: the timber opening the plates come out of, seen close enough to
+          // read the ledge rather than the whole kitchen behind it.
+          pass: { position: new THREE.Vector3(-7.0, 5.4, -0.6), target: new THREE.Vector3(-6.9, 2.15, -9.4), zoom: 2.5, duration: 4.2 },
           default: { position: homeCameraPosition, target: homeCameraTarget, zoom: 1, duration: 1.7 },
         };
         let destination = destinations[requestedCameraMode] || destinations.default;
@@ -2102,9 +2122,32 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
             destination = { position: new THREE.Vector3(tree.x + 5.5, 8.1, tree.z + 9), target, zoom: 1.95, duration: 1.6 };
           }
         }
+        // The tour is not a focus: it moves the same camera slowly, further out, and
+        // never reports a stage, so a guide stop cannot be mistaken for a click.
+        if (tour) {
+          if (tour.place === 'table') {
+            const tourTable = tableMeshes.find((item) => item.table.tableId === tour.tableId);
+            if (tourTable) {
+              const target = new THREE.Vector3(tourTable.spot.x, 1.4, tourTable.spot.z + 0.3);
+              destination = { position: new THREE.Vector3(target.x + 4.4, target.y + 4.0, target.z + 6.4), target, zoom: 1.8, duration: 4.2 };
+            } else {
+              destination = destinations.default;
+            }
+          } else if (tour.place === 'counter') {
+            destination = { ...destinations.counter, zoom: 1.85, duration: 4.0 };
+          } else if (tour.place === 'kitchen') {
+            destination = { ...destinations.kitchen, zoom: 1.9, duration: 4.4 };
+          } else if (tour.place === 'pass') {
+            destination = destinations.pass;
+          } else {
+            destination = { ...destinations.default, duration: 3.6 };
+          }
+        }
         cameraTransition = {
           start: time,
-          duration: destination.duration,
+          // Reduced motion snaps instead of gliding: the stop still lands, it just
+          // does not travel there.
+          duration: reduceMotion ? 0.05 : destination.duration,
           fromPosition: camera.position.clone(),
           fromTarget: cameraTarget.clone(),
           fromZoom: camera.zoom,
@@ -2112,6 +2155,7 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
           toTarget: destination.target.clone(),
           toZoom: destination.zoom,
           mode: requestedCameraMode,
+          tour: Boolean(tour),
           isOrderFocus: Boolean(focusOrder),
           sceneFocusId: activeSceneFocus?.id,
           orderId: String(focusOrder?._id || focusOrder?.orderNumber || focusOrder?.displayOrderId || ''),
@@ -2124,7 +2168,10 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
       }
       if (cameraTransition) {
         const progress = Math.min(1, (time - cameraTransition.start) / cameraTransition.duration);
-        const eased = progress * progress * (3 - 2 * progress);
+        // A guide should arrive softly: cosine in and out, never a start or a stop.
+        const eased = cameraTransition.tour
+          ? 0.5 - 0.5 * Math.cos(Math.PI * progress)
+          : progress * progress * (3 - 2 * progress);
         camera.position.lerpVectors(cameraTransition.fromPosition, cameraTransition.toPosition, eased);
         cameraTarget.lerpVectors(cameraTransition.fromTarget, cameraTransition.toTarget, eased);
         camera.zoom = cameraTransition.fromZoom + (cameraTransition.toZoom - cameraTransition.fromZoom) * eased;
@@ -2140,6 +2187,14 @@ const CafeScene = ({ tables = [], orders = {}, onSelectTable, onSelectStation, o
       tableMeshes.forEach((record) => {
         const tableId = record.table.tableId;
         const tableShowcase = activeSceneFocus?.place === 'table' && activeSceneFocus.tableId === tableId;
+        // A gentle cartoon bob on the table the guide is describing, then back down.
+        const tourTableHere = tour?.place === 'table' && tour.tableId === tableId;
+        if (tourTableHere) {
+          if (record.baseY === undefined) record.baseY = record.group.position.y;
+          record.group.position.y = record.baseY + tourLift * 0.1;
+        } else if (record.baseY !== undefined && record.group.position.y !== record.baseY) {
+          record.group.position.y = record.baseY;
+        }
         const liveTable = (dataRef.current.tables || []).find((table) => table.tableId === tableId);
         const isOccupied = liveTable ? liveTable.status === 'occupied' : record.table.status === 'occupied';
         // Guests are seated only at a table that is really occupied. Clicking a table

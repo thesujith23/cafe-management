@@ -1,4 +1,22 @@
 /* Little Window redesign: one service path from table to kitchen and back. */
+
+/* ---- Art direction, in one paragraph ----------------------------------------------
+   One palette, one surface, three typefaces.
+
+   Palette: ground (#f3ebdd), paper (#fbf7ee), ink (#2f4a3a), muted (#575245), accent
+   (#c2412a) and leaf (#41614d). Nothing else is allowed to carry meaning. Fox orange
+   (#ef8f3c) is the one exception: it belongs to Finnegan, so on a page it means "the
+   guide is talking" and nowhere else.
+
+   Surface: every floating card is paper with a 2px ink edge and a hard offset shadow
+   (--lw-card-shadow), on an 8px spacing scale, with corners no rounder than 4px. The
+   guide is the only arrival card in the café; it docks to the same inset the room's
+   panels use, so opening it never moves the frame of the room.
+
+   Type: Bricolage Grotesque for display, Instrument Sans for reading, DM Mono for
+   labels, numbers and coordinates only — never for a sentence. Newsreader italic is the
+   editorial voice, used once per screen.
+   ---------------------------------------------------------------------------------- */
 :root {
   --lw-ground:#f3ebdd; --lw-paper:#fbf7ee; --lw-ink:#2f4a3a; --lw-muted:#575245;
   --lw-line:#e3d8c4; --lw-accent:#c2412a; --lw-accent-light:#ffd3c7; --lw-curtain:#1b2c22;
@@ -15,7 +33,19 @@
   --color-space-indigo-100:#14201a; --color-space-indigo-200:#1b2c22; --color-space-indigo-300:#22382b; --color-space-indigo-400:#2a4434; --color-space-indigo-500:#2f4a3a; --color-space-indigo-600:#41614d; --color-space-indigo-700:#5c7a67; --color-space-indigo-800:#9db0a3; --color-space-indigo-900:#d6dfd7;
   --color-space_indigo-100:#14201a; --color-space_indigo-200:#1b2c22; --color-space_indigo-300:#22382b; --color-space_indigo-400:#2a4434; --color-space_indigo-500:#2f4a3a; --color-space_indigo-600:#41614d; --color-space_indigo-700:#5c7a67; --color-space_indigo-800:#9db0a3; --color-space_indigo-900:#d6dfd7;
   --font-tenez:var(--lw-accent-type); --font-futura:var(--lw-text); --font-aleo:var(--lw-text);
+
+  /* Shared card surface, and the guide's one colour. */
+  --lw-guide:#ef8f3c; --lw-guide-deep:#d4702a;
+  --lw-card-paper:#f8f1e2; --lw-card-shadow:5px 6px 0 rgba(38,49,42,.22); --lw-card-inset:26px;
+  /* One vertical rhythm for every landing section, so no band is taller than another. */
+  --lwc-section-y:clamp(56px, 7.5vh, 88px);
+  /* Paper grain: a 140px tile of filtered noise, painted at a few percent. It is an
+     inline SVG so the texture costs no request and never blocks a paint. */
+  --lw-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.16 0 0 0 0 0.14 0 0 0 0 0.10 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
 }
+
+/* The editorial line: one italic serif per screen, never a second. */
+.lw-accent-line, .lwc-hero h1 em, .lw-hero h1 em { font-family:var(--lw-accent-type); font-style:italic; font-weight:500; letter-spacing:-.04em; }
 html { background:var(--lw-ground); color:var(--lw-ink); scroll-behavior:smooth; }
 body { background:var(--lw-ground); color:var(--lw-ink); font-family:var(--lw-text); }
 button,input,select,textarea { font-family:inherit; }

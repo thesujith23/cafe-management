@@ -1,109 +1,96 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowDown, CalendarDays, Coffee } from 'lucide-react';
+import { ArrowRight, ArrowDown, CalendarDays, ChefHat, Coffee, Eye, Menu, Utensils, X } from 'lucide-react';
 import BookingModal from '../components/cafe/BookingModal';
-import { tableApi } from '../api/apiServices';
+import GuestJourney from '../components/landing/GuestJourney';
+import FloorPlanner from '../components/landing/FloorPlanner';
+import VisitSection from '../components/landing/VisitSection';
+import FoodTurntable from '../components/landing/FoodTurntable';
+import { settingsApi, tableApi } from '../api/apiServices';
 import { useSocket } from '../context/SocketContext';
 import { summariseTables } from '../utils/tableAvailability';
+import { CAFE_PROFILE, hoursLabel, profileFromSettings } from '../config/cafeProfile';
 import '../styles/landing-window.css';
-
-const PASS_STAGES = [
-  {
-    label: 'At your table',
-    short: 'Seated',
-    time: '0–2 min',
-    title: 'You choose, seated.',
-    body: 'The card on your table opens the menu for that seat — not the whole room. Pick what you want, add a note if you need one, and see the full bill before you pay.',
-    facts: [
-      { key: 'You', value: 'Scan the card, choose, pay once.' },
-      { key: 'The room', value: 'Your table stays yours while you order.' },
-    ],
-    image: '/images/menu/weekend-brunch-platter.jpg',
-    signal: 'Table 04 · menu open',
-    scene: 'Your table',
-  },
-  {
-    label: 'In the kitchen',
-    short: 'Kitchen',
-    time: '6–9 min',
-    title: 'Cooked when you order it.',
-    body: 'The ticket prints the moment the payment clears, with your notes and any extras. A cook accepts it and the timer starts — nothing is cooked ahead and nothing waits under a lamp.',
-    facts: [
-      { key: 'You', value: 'Nothing to do. Stay where you are.' },
-      { key: 'The kitchen', value: 'Accept, cook, plate — in that order.' },
-    ],
-    image: '/images/menu/paneer-tikka-masala.jpg',
-    signal: 'Ticket 118 · cooking',
-    scene: 'On the stove',
-  },
-  {
-    label: 'At the pass',
-    short: 'Pass',
-    time: 'Ready',
-    title: 'The pass calls your ticket.',
-    body: 'When the plate is dressed the pass marks the ticket ready. The screen above the counter calls that number, and the same board still shows everything cooking behind it.',
-    facts: [
-      { key: 'You', value: 'Watch for ticket 118 on the counter screen.' },
-      { key: 'The pass', value: 'One plate, checked, set down hot.' },
-    ],
-    image: '/images/menu/masala-dosa.jpg',
-    signal: 'Ticket 118 · ready',
-    scene: 'At the pass',
-  },
-  {
-    label: 'Back with you',
-    short: 'Served',
-    time: '1 min',
-    title: 'Back at your table.',
-    body: 'Collect your plate when it is called and take it back to your seat. The bill was settled with the order, so there is nothing left to ask for at the end.',
-    facts: [
-      { key: 'You', value: 'Collect, eat, stay as long as you like.' },
-      { key: 'The room', value: 'Nothing left to settle at the end.' },
-    ],
-    image: '/images/menu/chicken-biryani.jpg',
-    signal: 'Table 04 · served',
-    scene: 'Back at the table',
-  },
-];
-
-const GALLERY = [
-  { crop: '0', title: 'A full plate', body: 'Curry, rice and bread, sent from the kitchen while everything is still hot.' },
-  { crop: '1', title: 'Straight off the griddle', body: 'Dosa folded at the pass, with sambar and chutney on the side.' },
-  { crop: '2', title: 'Something cold', body: 'Blended mango, poured at the counter and carried to your table.' },
-  { crop: '3', title: 'The sweet end', body: 'A small finish, made in the same kitchen, on the same tray.' },
-];
+import '../styles/landing-guide.css';
 
 const ENTRY_ROUTE = 'M92 566C226 566 268 480 400 480S568 524 682 456S836 366 904 356';
-
-// Where the plate sits at each stop of the service line, in percent of the track.
-// The curve below runs through these same four points, so the plate never drifts
-// off the line it is travelling on.
-const PASS_POINTS = [
-  { left: 50, top: 0 },
-  { left: 20, top: 33.333 },
-  { left: 80, top: 66.666 },
-  { left: 50, top: 100 },
-];
-const SERVICE_PATH = 'M50 0 C 8 12 8 24 20 33.333 C 66 46 96 52 80 66.666 C 64 82 54 92 50 100';
 
 function ProjectLandingPage() {
   const navigate = useNavigate();
   const rootRef = useRef(null);
   const windowRef = useRef(null);
   const entryTimers = useRef([]);
-  const passRef = useRef(null);
-  const passScrollRef = useRef(null);
-  const stopRefs = useRef([]);
-  const railDrag = useRef(null);
-  const stageRef = useRef(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingTable, setBookingTable] = useState('');
-  const [stage, setStage] = useState(0);
+  const [bookingStartsAt, setBookingStartsAt] = useState('');
   const [tables, setTables] = useState(null);
   const [floorOffline, setFloorOffline] = useState(false);
+  const [profile, setProfile] = useState(CAFE_PROFILE);
   const [entry, setEntry] = useState(null);
   const [doorOpening, setDoorOpening] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('');
+  const menuButtonRef = useRef(null);
+  const menuPanelRef = useRef(null);
   const { socket } = useSocket();
+
+  // The phone menu: a paper sheet over the page. It closes on Escape or a tap on the
+  // scrim, locks the page behind it, moves focus into the sheet and hands it back to
+  // the button that opened it — the same contract as the app's Modal.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const opener = menuButtonRef.current;
+    const panel = menuPanelRef.current;
+    const focusables = () => Array.from(
+      panel?.querySelectorAll('a[href], button:not([disabled])') || [],
+    ).filter((element) => element.offsetParent !== null);
+    focusables()[0]?.focus({ preventScroll: true });
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [menuOpen]);
+
+  // Which section the reader is in, so the header can say it instead of only offering
+  // links. One observer, no scroll frame.
+  useEffect(() => {
+    const sections = ['how', 'book', 'visit']
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!sections.length) return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) setActiveSection(entry.target.id);
+      });
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
 
   // The floor is live: read it once, then follow the socket and re-read whenever the tab
   // comes back, so a guest never reads a count that is an hour old.
@@ -122,6 +109,8 @@ function ProjectLandingPage() {
           setTables(list.map((table) => ({
             _id: table._id,
             tableId: table.tableId,
+            displayName: table.displayName,
+            capacity: table.capacity,
             status: table.status,
           })));
         })
@@ -164,6 +153,19 @@ function ProjectLandingPage() {
     return () => socket.off('table:statusUpdate', onTableStatus);
   }, [socket]);
 
+  // The address, phone and hours come from the café's own settings row, so the owner
+  // changes them in one place. The config file only fills in what the API cannot.
+  useEffect(() => {
+    let active = true;
+    settingsApi
+      .getSettings()
+      .then((response) => {
+        if (active) setProfile(profileFromSettings(response?.data));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     const root = rootRef.current;
     const head = root?.querySelector('.lwc-head');
@@ -173,20 +175,12 @@ function ProjectLandingPage() {
       host: layer.parentElement,
       speed: Number(layer.dataset.parallax) || 0,
     }));
-    const pass = passScrollRef.current;
-    const section = passRef.current;
-    const plateEl = section?.querySelector('.lwc-service-plate');
-    const railPath = section?.querySelector('.lwc-service-line');
-    // The rail is a fixed viewBox path, so its length is measured once and reused.
-    let pathLength = 0;
-    try {
-      pathLength = railPath?.getTotalLength?.() || 0;
-    } catch {
-      pathLength = 0;
-    }
+    const pin = root?.querySelector('.lwc-hero-pin') || null;
+    const galleryPin = root?.querySelector('.lwc-gallery-pin') || null;
+    const howPin = root?.querySelector('.lwc-how-pin') || null;
+    const howRows = Array.from(root?.querySelectorAll('.lwc-how-pin .lwc-docket-row') || []);
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame = 0;
-    const lastStage = PASS_STAGES.length - 1;
 
     const paint = () => {
       frame = 0;
@@ -200,7 +194,6 @@ function ProjectLandingPage() {
           const rect = host.getBoundingClientRect();
           return { element, speed, top: rect.top, bottom: rect.bottom, height: rect.height };
         });
-      const passRect = pass?.getBoundingClientRect();
 
       if (head) {
         const isSolid = y > 92;
@@ -210,8 +203,37 @@ function ProjectLandingPage() {
       }
 
       if (hero && !reduceMotion) {
-        const progress = Math.min(1, Math.max(0, y / heroHeight));
+        // The window is held for the length of the pin, then released. Measuring the
+        // travel against the pin (not the 100vh hero) means the door finishes opening
+        // exactly as the page starts to move again, with no held-but-empty scroll.
+        const pinHeight = pin?.offsetHeight || heroHeight;
+        const travel = Math.max(1, pinHeight - viewportHeight);
+        const progress = Math.min(1, Math.max(0, y / travel));
         hero.style.setProperty('--hero-p', progress.toFixed(4));
+      }
+
+      if (galleryPin && !reduceMotion) {
+        // The food drum turns one full face per scroll step. Measured against the pin,
+        // so it finishes its turn exactly as the section releases.
+        const rect = galleryPin.getBoundingClientRect();
+        const travel = Math.max(1, rect.height - viewportHeight);
+        const turn = Math.min(1, Math.max(0, -rect.top / travel));
+        galleryPin.style.setProperty('--gal-a', `${(-270 * turn).toFixed(2)}deg`);
+        galleryPin.style.setProperty('--gal-p', turn.toFixed(4));
+      }
+
+      if (howPin && !reduceMotion) {
+        // The docket does not pan: it prints. `--how-p` keeps the paper feeding (the
+        // page still measures the pin itself), and each row is marked printed once the
+        // scroll reaches it, which is what starts its copy and its stamp exactly once.
+        const rect = howPin.getBoundingClientRect();
+        const travel = Math.max(1, rect.height - viewportHeight);
+        const along = Math.min(1, Math.max(0, -rect.top / travel));
+        howPin.style.setProperty('--how-p', along.toFixed(4));
+        howRows.forEach((row, index) => {
+          const printed = along >= 0.02 + index * 0.24 ? 'true' : 'false';
+          if (row.dataset.printed !== printed) row.dataset.printed = printed;
+        });
       }
 
       if (!reduceMotion) {
@@ -223,31 +245,7 @@ function ProjectLandingPage() {
         });
       }
 
-      if (passRect) {
-        const span = Math.max(1, passRect.height - viewportHeight);
-        const raw = -passRect.top / span;
-        const progress = Math.min(1, Math.max(0, (raw - 0.06) / 0.88));
-        const next = Math.min(lastStage, Math.max(0, Math.round(progress * lastStage)));
-        if (next !== stageRef.current) {
-          stageRef.current = next;
-          setStage(next);
-        }
 
-        // The meter reads straight from this, and the plate is walked along the drawn
-        // curve by distance, so its position is the scroll position and nothing else.
-        section?.style.setProperty('--pass-p', progress.toFixed(4));
-        if (plateEl) {
-          if (reduceMotion || !pathLength) {
-            const stopPoint = PASS_POINTS[next];
-            plateEl.style.setProperty('--plate-x', `${stopPoint.left}%`);
-            plateEl.style.setProperty('--plate-y', `${stopPoint.top}%`);
-          } else {
-            const point = railPath.getPointAtLength(progress * pathLength);
-            plateEl.style.setProperty('--plate-x', `${point.x.toFixed(2)}%`);
-            plateEl.style.setProperty('--plate-y', `${point.y.toFixed(2)}%`);
-          }
-        }
-      }
     };
 
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(paint); };
@@ -290,6 +288,64 @@ function ProjectLandingPage() {
     };
   }, []);
 
+  // The ordering rail leans with the pointer as well, but it cannot use the hero's
+  // --px/--py: each station is three depth layers, so the drift is written once for the
+  // pin and read per layer, small enough that the drawing never slides out of frame.
+  useEffect(() => {
+    const pin = rootRef.current?.querySelector('.lwc-how-pin');
+    if (!pin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+
+    let frame = 0;
+    let nextX = 0;
+    let nextY = 0;
+
+    const write = () => {
+      frame = 0;
+      pin.style.setProperty('--mx', nextX.toFixed(3));
+      pin.style.setProperty('--my', nextY.toFixed(3));
+    };
+    const move = (event) => {
+      const rect = pin.getBoundingClientRect();
+      nextX = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+      nextY = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+      if (!frame) frame = window.requestAnimationFrame(write);
+    };
+    const reset = () => {
+      nextX = 0;
+      nextY = 0;
+      if (!frame) frame = window.requestAnimationFrame(write);
+    };
+
+    pin.addEventListener('pointermove', move, { passive: true });
+    pin.addEventListener('pointerleave', reset);
+    return () => {
+      pin.removeEventListener('pointermove', move);
+      pin.removeEventListener('pointerleave', reset);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // Sections arrive as you reach them instead of all being painted at once: the
+  // observer flips one class and the CSS does the slowing down, so nothing here runs
+  // on scroll frames.
+  useEffect(() => {
+    const nodes = Array.from(rootRef.current?.querySelectorAll('[data-reveal]') || []);
+    if (!nodes.length) return undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      nodes.forEach((node) => node.classList.add('is-in'));
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-in');
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: '-10% 0px -14% 0px', threshold: 0.1 });
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => () => entryTimers.current.forEach(window.clearTimeout), []);
 
   const stepInside = () => {
@@ -327,13 +383,22 @@ function ProjectLandingPage() {
     ];
   };
 
-  const openBooking = (tableId = '') => {
+  const openBooking = (tableId = '', startsAt = '') => {
     setBookingTable(tableId);
+    setBookingStartsAt(startsAt);
     setBookingOpen(true);
   };
 
+  // Section links move the page the way the site already scrolls — through Lenis when it
+  // is running — instead of jumping the document.
+  const jumpTo = (id) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    scrollWindowTo(target.getBoundingClientRect().top + window.scrollY - 56);
+  };
+
   // Move the page the way the site already scrolls: through Lenis while it is running,
-  // the browser otherwise. `smooth: false` is only for dragging the rail.
+  // the browser otherwise.
   const scrollWindowTo = (top, smooth = true) => {
     if (window.__lenis?.scrollTo) {
       window.__lenis.scrollTo(top, { immediate: !smooth });
@@ -342,93 +407,15 @@ function ProjectLandingPage() {
     window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
   };
 
-  // The moment buttons move the page, not the state: the scroll position is the
-  // single source of truth for which stop the plate is standing at.
-  const goToStage = (index) => {
-    stageRef.current = index;
-    setStage(index);
-    const wrapper = passScrollRef.current;
-    if (!wrapper) return;
-    const rect = wrapper.getBoundingClientRect();
-    const span = rect.height - window.innerHeight;
-    // The pass pins on every width now, so a stop button jumps on phones as well.
-    const pinned = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!pinned || span < 120) return;
-    // Inverse of the progress mapping in paint(), so a click lands on the stop.
-    const target = (index / (PASS_STAGES.length - 1)) * 0.88 + 0.06;
-    scrollWindowTo(window.scrollY + rect.top + target * span);
-  };
-
-  // Arrow keys walk the rail, Home/End take either end, and focus follows the moment
-  // that was chosen so the keyboard does not get lost in the pinned section.
-  const handleStopsKeyDown = (event) => {
-    const last = PASS_STAGES.length - 1;
-    let next = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = Math.min(last, stage + 1);
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = Math.max(0, stage - 1);
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = last;
-    if (next === null) return;
-    event.preventDefault();
-    goToStage(next);
-    stopRefs.current[next]?.focus({ preventScroll: true });
-  };
-
-  // Drag the rail to scrub the pinned pass with a mouse. Touch keeps native scrolling:
-  // fighting a thumb on a pinned section is worse than not offering the gesture.
-  const handleRailPointerDown = (event) => {
-    if (event.pointerType === 'touch' || event.button !== 0) return;
-    if (event.target.closest('button')) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const wrapper = passScrollRef.current;
-    if (!wrapper) return;
-    const span = wrapper.offsetHeight - window.innerHeight;
-    if (span < 120) return;
-    railDrag.current = { startY: event.clientY, startScroll: window.scrollY, span };
-    try {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    } catch {
-      // A synthetic or already-released pointer still drags fine without capture.
-    }
-    event.preventDefault();
-  };
-
-  const handleRailPointerMove = (event) => {
-    const drag = railDrag.current;
-    if (!drag) return;
-    // About half a screen of drag covers the whole pass, so it never feels stuck.
-    const perPixel = drag.span / Math.max(240, window.innerHeight * 0.6);
-    scrollWindowTo(drag.startScroll + (drag.startY - event.clientY) * perPixel, false);
-  };
-
-  const endRailDrag = (event) => {
-    if (!railDrag.current) return;
-    railDrag.current = null;
-    try {
-      event.currentTarget.releasePointerCapture?.(event.pointerId);
-    } catch {
-      // The pointer can already be gone after a cancelled drag.
-    }
-  };
-
-  const active = PASS_STAGES[stage];
-  const remainingMoments = PASS_STAGES.length - 1 - stage;
-  const passCue = remainingMoments > 0
-    ? `${remainingMoments} more ${remainingMoments === 1 ? 'moment' : 'moments'}`
-    : 'Keep scrolling \u2193';
   // Same counting rule as the café room and the console (utils/tableAvailability).
   const floor = tables ? summariseTables(tables) : null;
   // The seats under the window read the same live floor as the café and the console,
   // so picking one here opens the booking form already set to that table.
-  const seats = (tables || Array.from({ length: 6 }, () => null)).map((table, index) => ({
-    key: table?.tableId || `seat-${index + 1}`,
-    tableId: table?.tableId || '',
-    number: String(index + 1).padStart(2, '0'),
-    status: table?.status || 'unknown',
-  }));
-  const floorCopy = !floor
-    ? 'Table availability updates live against the floor'
-    : `${floor.free} free · ${floor.taken} taken right now`;
+  const floorCopy = floorOffline
+    ? 'Floor offline — call us and we will hold a table'
+    : !floor
+      ? 'Table availability updates live against the floor'
+      : `${floor.free} free · ${floor.taken} taken right now`;
 
   return (
     <>
@@ -441,37 +428,103 @@ function ProjectLandingPage() {
           <span className="lwc-brand-name">Little Window<span>CAFÉ &amp; GARDEN</span></span>
         </Link>
         <nav className="lwc-nav" aria-label="Sections">
-          <a href="#the-room">The room</a>
-          <a href="#the-pass">The pass</a>
+          <a href="#how" className={activeSection === 'how' ? 'is-active' : undefined}>How it works</a>
+          <a href="#book" className={activeSection === 'book' ? 'is-active' : undefined}>Book</a>
+          <Link to="/cafe">The café floor</Link>
+          <a href="#visit" className={activeSection === 'visit' ? 'is-active' : undefined}>Visit</a>
           <Link to="/admin/login">Staff sign in</Link>
         </nav>
-        <button className="lwc-head-action" type="button" onClick={() => openBooking()}>
+        <button className="lwc-head-action" type="button" onClick={() => jumpTo('book')}>
           Book a table
           <ArrowRight size={15} />
         </button>
-        <button className="lwc-head-compact" type="button" onClick={() => openBooking()} aria-label="Book a table">
+        <button className="lwc-head-compact" type="button" onClick={() => jumpTo('book')} aria-label="Book a table">
           <CalendarDays size={17} />
+        </button>
+        <button
+          className="lwc-head-menu"
+          type="button"
+          ref={menuButtonRef}
+          aria-expanded={menuOpen}
+          aria-controls="lwc-menu"
+          aria-label="Open menu"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={19} />
         </button>
       </header>
 
+      {menuOpen && (
+        <div className="lwc-menu" id="lwc-menu" role="dialog" aria-modal="true" aria-labelledby="lwc-menu-title">
+          <button className="lwc-menu-scrim" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} />
+          <div className="lwc-menu-panel" ref={menuPanelRef}>
+            <div className="lwc-menu-top">
+              <span className="lwc-menu-title" id="lwc-menu-title">Menu</span>
+              <button className="lwc-menu-close" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+                <X size={19} />
+              </button>
+            </div>
+            <nav className="lwc-menu-nav" aria-label="Sections">
+              <a href="#how" onClick={() => setMenuOpen(false)}>
+                <span>How it works<small>Ordering, from the table to the pass</small></span>
+                <ArrowRight size={16} />
+              </a>
+              <a href="#book" onClick={() => setMenuOpen(false)}>
+                <span>Book a table<small>Six tables, ninety days ahead</small></span>
+                <ArrowRight size={16} />
+              </a>
+              <a href="#visit" onClick={() => setMenuOpen(false)}>
+                <span>Visit<small>The address, the map and the green door</small></span>
+                <ArrowRight size={16} />
+              </a>
+              <Link to="/cafe" onClick={() => setMenuOpen(false)}>
+                <span>Walk the café floor<small>The room in 3D, with a guide</small></span>
+                <ArrowRight size={16} />
+              </Link>
+              <Link to="/admin/login" onClick={() => setMenuOpen(false)}>
+                <span>Staff sign in<small>Counter console and kitchen board</small></span>
+                <ArrowRight size={16} />
+              </Link>
+            </nav>
+            <div className="lwc-menu-foot">
+              <button className="lwc-btn" type="button" onClick={() => { setMenuOpen(false); jumpTo('book'); }}>
+                Book a table
+                <ArrowRight size={17} />
+              </button>
+              <p>{floorCopy}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* On a desktop the window holds the screen while you scroll it: the door opens on
+          the way down, and the page only leaves the hero when there is nothing left to
+          open. Phones scroll normally — a pinned screen eats the thumb's whole scroll. */}
+      <div className="lwc-hero-pin">
       <section className="lwc-hero" id="lwc-main" data-light="golden" aria-labelledby="lwc-title">
         <span className="lwc-room-tint" aria-hidden="true" />
 
         <div className="lwc-hero-copy">
-          <p className="lwc-hero-note">A small café in the garden, open for short coffees and long afternoons.</p>
+          <p className="lwc-hero-note">
+            A six-table café in {profile.locality} · {hoursLabel(profile.hours)}
+          </p>
           <h1 id="lwc-title">
             <span style={{ '--i': 0 }}>Good food,</span>
             <span style={{ '--i': 1 }}>a quiet room,</span>
-            <span style={{ '--i': 2 }}>and no hurry.</span>
+            <span style={{ '--i': 2 }}><em>and no hurry.</em></span>
           </h1>
           <p className="lwc-hero-lede">
-            Six tables, one kitchen, and a garden to sit in while your plate is cooked. Pick a free table below
-            and we will hold it for you.
+            Order from the card on your table, pay on your phone, and follow the plate to the
+            counter — or book a table and we will hold it for you.
           </p>
           <div className="lwc-hero-actions">
-            <button className="lwc-btn" type="button" onClick={() => openBooking()}>
+            <button className="lwc-btn" type="button" onClick={() => jumpTo('book')}>
               Book a table
               <ArrowRight size={17} />
+            </button>
+            <button className="lwc-hero-link" type="button" onClick={() => jumpTo('how')}>
+              See how ordering works
+              <ArrowDown size={16} />
             </button>
           </div>
         </div>
@@ -576,42 +629,39 @@ function ProjectLandingPage() {
 
         <div className="lwc-hero-foot">
           <span className="lwc-floor-line" aria-live="polite"><i aria-hidden="true" />{floorCopy}</span>
-          <div className="lwc-seats" role="group" aria-label="Pick a seat to book">
-            <span className="lwc-seats-label">
-              {tables ? 'Pick a seat' : floorOffline ? 'Floor offline' : 'Checking the floor'}
-            </span>
-            {seats.map((seat) => {
-              const stateLabel = seat.status === 'available'
-                ? 'free'
-                : seat.status === 'unknown' ? 'not loaded yet' : seat.status;
-              return (
-                <button
-                  key={seat.key}
-                  type="button"
-                  className="lwc-seat"
-                  data-state={seat.status}
-                  disabled={seat.status !== 'available'}
-                  aria-label={
-                    seat.status === 'available'
-                      ? `Table ${seat.number} is free — book it`
-                      : `Table ${seat.number} is ${stateLabel}`
-                  }
-                  title={`Table ${seat.number} · ${stateLabel}`}
-                  onClick={() => openBooking(seat.tableId)}
-                >
-                  {seat.number}
-                </button>
-              );
-            })}
-            <span className="lwc-seat-legend" aria-hidden="true">
-              <i data-state="available" />free<i data-state="occupied" />taken
-            </span>
-          </div>
-          <span className="lwc-hero-scroll">Scroll to follow a plate <ArrowDown size={13} /></span>
+          <Link className="lwc-hero-scroll" to="/cafe">
+            Walk the real room in 3D
+            <ArrowRight size={13} />
+          </Link>
         </div>
       </section>
 
-      <section className="lwc-intro" id="the-room" aria-labelledby="lwc-room-title">
+      </div>
+
+      {/* The three audiences the page serves, before any of the poetry. */}
+      <section className="lwc-purpose" aria-label="Who this page is for" data-reveal="stagger">
+        <a href="#book">
+          <Utensils size={18} aria-hidden="true" />
+          <b>Guests</b>
+          <span>Book a table, or order from the card on your table.</span>
+        </a>
+        <Link to="/admin/login">
+          <ChefHat size={18} aria-hidden="true" />
+          <b>Staff</b>
+          <span>Kitchen board, table QR codes and the owner console.</span>
+        </Link>
+        <Link to="/cafe">
+          <Eye size={18} aria-hidden="true" />
+          <b>Curious</b>
+          <span>Walk the 3D café floor and watch an order move.</span>
+        </Link>
+      </section>
+
+      <GuestJourney />
+
+      <FloorPlanner tables={tables} floor={floor} profile={profile} onBook={openBooking} />
+
+      <section className="lwc-intro" id="the-room" aria-labelledby="lwc-room-title" data-reveal>
         <h2 id="lwc-room-title">A small room, warm plates, and no reason to rush the afternoon.</h2>
         <aside>
           <b>How it works</b>
@@ -622,143 +672,11 @@ function ProjectLandingPage() {
         </aside>
       </section>
 
-      <div className="lwc-pass-scroll" ref={passScrollRef}>
-      <section className="lwc-pass" id="the-pass" ref={passRef} data-stage={stage} aria-labelledby="lwc-pass-title">
-        <div className="lwc-pass-head">
-          <h2 id="lwc-pass-title">Follow one plate.</h2>
-          <p>Four moments between your chair and the pass. Most tickets go from paid to ready in under ten minutes — scroll, or pick a moment, to follow one plate through.</p>
-        </div>
+      <FoodTurntable />
 
-        <div
-          className="lwc-stops"
-          role="group"
-          aria-label="Jump to a moment in the service line"
-          onKeyDown={handleStopsKeyDown}
-        >
-          {PASS_STAGES.map((step, index) => (
-            <button
-              key={step.label}
-              type="button"
-              className="lwc-stop"
-              ref={(element) => { stopRefs.current[index] = element; }}
-              aria-current={index === stage ? 'true' : 'false'}
-              onClick={() => goToStage(index)}
-            >
-              <b aria-hidden="true">{String(index + 1).padStart(2, '0')}</b>
-              <span>{step.label}</span>
-            </button>
-          ))}
-        </div>
+      <VisitSection profile={profile} floor={floor} />
 
-        {/* How much of the pass is left to scroll. Without this a pinned phone screen
-            reads as a stuck page rather than a section that is waiting for you. */}
-        <div className="lwc-pass-meter" aria-hidden="true">
-          <span className="lwc-pass-count">
-            {String(stage + 1).padStart(2, '0')}
-            <i> / {String(PASS_STAGES.length).padStart(2, '0')}</i>
-          </span>
-          <span className="lwc-pass-track"><i /></span>
-          <span className="lwc-pass-cue">{passCue}</span>
-        </div>
-
-        <div className="lwc-pass-body">
-          {/* The service line: one plate on a quiet curve through the four stops. It is
-              decoration, so it is hidden from assistive tech — the stops and the live
-              copy above carry the same information. */}
-          <div
-            className="lwc-service-track"
-            role="group"
-            aria-label="The service line: pick a moment"
-            onPointerDown={handleRailPointerDown}
-            onPointerMove={handleRailPointerMove}
-            onPointerUp={endRailDrag}
-            onPointerCancel={endRailDrag}
-          >
-            <div className="lwc-service-inner">
-              <svg className="lwc-service-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <path className="lwc-service-line" d={SERVICE_PATH} pathLength="100" />
-                <path
-                  className="lwc-service-line is-done"
-                  d={SERVICE_PATH}
-                  pathLength="100"
-                  style={{ strokeDashoffset: 100 - (stage / (PASS_STAGES.length - 1)) * 100 }}
-                />
-              </svg>
-              {PASS_STAGES.map((step, index) => (
-                <button
-                  key={step.label}
-                  type="button"
-                  className={'lwc-service-node' + (index <= stage ? ' is-done' : '')}
-                  style={{ left: `${PASS_POINTS[index].left}%`, top: `${PASS_POINTS[index].top}%` }}
-                  aria-current={index === stage ? 'true' : undefined}
-                  aria-label={`Moment ${index + 1}: ${step.label}`}
-                  onClick={() => goToStage(index)}
-                >
-                  <span className="lwc-node-label">{step.short}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="lwc-service-plate"
-                title="Next moment"
-                aria-label={stage < PASS_STAGES.length - 1
-                  ? `Next moment: ${PASS_STAGES[stage + 1].label}`
-                  : 'Last moment of the pass'}
-                onClick={() => goToStage(Math.min(PASS_STAGES.length - 1, stage + 1))}
-              >
-                <i style={{ backgroundImage: `url(${active.image})` }} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <div className="lwc-pass-copy" aria-live="polite">
-            {/* Keying on the stage remounts this block, so the copy fades in on every
-                stop instead of swapping text in place. */}
-            <div className="lwc-pass-copy-in" key={stage}>
-              <span className="lwc-stage-time">{active.time}</span>
-              <h3>{active.title}</h3>
-              <p>{active.body}</p>
-              <dl className="lwc-stage-facts">
-                {active.facts.map((fact) => (
-                  <div key={fact.key}>
-                    <dt>{fact.key}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <span className="lwc-signal"><i aria-hidden="true" />{active.signal}</span>
-            </div>
-          </div>
-          <div className="lwc-pass-scene">
-            {PASS_STAGES.map((step, index) => (
-              <div
-                key={step.image}
-                className={'lwc-scene-photo' + (index === stage ? ' is-active' : '')}
-                style={{ backgroundImage: `url(${step.image})` }}
-                role={index === stage ? 'img' : undefined}
-                aria-label={index === stage ? `${step.label}: ${step.scene}` : undefined}
-                aria-hidden={index === stage ? undefined : 'true'}
-              />
-            ))}
-            <div className="lwc-cook" aria-hidden="true"><i /><i /><i /></div>
-            <span className="lwc-scene-tag">{active.scene}</span>
-          </div>
-        </div>
-      </section>
-      </div>
-
-      <section className="lwc-gallery" aria-label="Food from the kitchen">
-        {GALLERY.map((panel) => (
-          <figure className="lwc-panel" data-crop={panel.crop} key={panel.title}>
-            <div className="lwc-panel-photo" data-parallax="0.07" />
-            <figcaption className="lwc-panel-cap">
-              <h3>{panel.title}</h3>
-              <p>{panel.body}</p>
-            </figcaption>
-          </figure>
-        ))}
-      </section>
-
-      <section className="lwc-close" aria-labelledby="lwc-close-title">
+      <section className="lwc-close" aria-labelledby="lwc-close-title" data-reveal>
         <div className="lwc-close-main">
           <h2 id="lwc-close-title">Make a little room in your day.</h2>
           <div className="lwc-close-side">
@@ -773,10 +691,11 @@ function ProjectLandingPage() {
           </div>
         </div>
         <div className="lwc-close-foot">
-          <span>Little Window Café · a neighbourhood room</span>
+          <span>{profile.name} · {profile.address}</span>
           <nav aria-label="Footer">
-            <a href="#the-room">The room</a>
-            <a href="#the-pass">The pass</a>
+            <a href="#how">How it works</a>
+            <a href="#book">Book a table</a>
+            <a href="#visit">Visit</a>
             <button type="button" className="lwc-foot-link" onClick={stepInside} disabled={Boolean(entry) || doorOpening}>
               Café floor
             </button>
@@ -786,12 +705,21 @@ function ProjectLandingPage() {
         </div>
       </section>
 
+      {!bookingOpen && (
+        <button className="lwc-book-pill" type="button" onClick={() => openBooking()}>
+          <CalendarDays size={16} />
+          Book a table
+        </button>
+      )}
+
       {bookingOpen && (
         <BookingModal
           initialTableId={bookingTable}
+          initialStartsAt={bookingStartsAt}
           onClose={() => {
             setBookingOpen(false);
             setBookingTable('');
+            setBookingStartsAt('');
           }}
         />
       )}

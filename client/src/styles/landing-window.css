@@ -191,6 +191,171 @@
   display: none;
 }
 
+.lwc-head-menu {
+  display: none;
+}
+
+.lwc-nav a.is-active {
+  opacity: 1;
+}
+
+.lwc-nav a.is-active::after {
+  transform: scaleX(1);
+}
+
+/* One focus ring for every control on the page: the ink outline matches the card edges
+   and stays visible on paper, on the room and over the window. */
+.lwc-page :is(a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--lwc-brass-deep);
+  outline-offset: 3px;
+}
+
+/* ---------- The phone menu ---------- */
+/* Below 720px the header has no room for the five links, which used to leave phones with
+   no way to reach the floor, the address or the staff door at all. This is the same paper
+   and ink as the rest of the page, as a sheet from the right. */
+
+.lwc-menu {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  justify-items: end;
+}
+
+.lwc-menu-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 34, 24, 0.55);
+  border: 0;
+  cursor: pointer;
+  backdrop-filter: blur(3px);
+  animation: lwc-menu-fade 0.28s ease both;
+}
+
+.lwc-menu-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(360px, 86vw);
+  height: 100%;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  color: var(--lwc-ink);
+  background: var(--lwc-paper);
+  border-left: 2px solid var(--lwc-ink);
+  box-shadow: -18px 0 50px rgba(17, 34, 24, 0.28);
+  overflow-y: auto;
+  animation: lwc-menu-in 0.34s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.lwc-menu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--lwc-line);
+}
+
+.lwc-menu-title {
+  color: var(--lwc-brass-deep);
+  font-family: var(--lwc-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.lwc-menu-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--lwc-line);
+  cursor: pointer;
+}
+
+.lwc-menu-nav {
+  display: grid;
+}
+
+.lwc-menu-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
+  padding: 13px 2px;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--lwc-line);
+}
+
+.lwc-menu-nav a span {
+  display: grid;
+  gap: 4px;
+  font-family: var(--lwc-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.lwc-menu-nav a small {
+  color: #8d8168;
+  font-family: var(--lwc-mono);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+}
+
+.lwc-menu-nav a svg {
+  flex: 0 0 auto;
+  color: var(--lwc-brass-deep);
+  transition: transform 0.2s ease;
+}
+
+.lwc-menu-nav a:hover svg {
+  transform: translateX(3px);
+}
+
+.lwc-menu-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--lwc-line);
+}
+
+.lwc-menu-foot .lwc-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.lwc-menu-foot p {
+  margin: 0;
+  color: #877e6e;
+  font-family: var(--lwc-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@keyframes lwc-menu-in {
+  from { opacity: 0; transform: translateX(24px); }
+}
+
+@keyframes lwc-menu-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lwc-menu-panel,
+  .lwc-menu-scrim { animation: none; }
+}
+
 /* ---------- Hero ---------- */
 
 .lwc-hero {
@@ -472,6 +637,7 @@
 }
 
 @media (max-width: 720px) {
+
   .lwc-window-enter {
     bottom: 20%;
     min-height: 46px;
@@ -584,7 +750,6 @@
   transform: translate3d(calc(var(--px, 0) * 10px), calc(var(--py, 0) * 8px), 0);
   transition: transform 0.6s cubic-bezier(0.22, 0.75, 0.25, 1);
 }
-
 
 .lwc-vignette {
   position: absolute;
@@ -711,6 +876,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .lwc-page .lwc-door-leaf,
   .lwc-page .lwc-door-awning {
     transform: none !important;
@@ -748,7 +914,6 @@
   box-shadow: 0 20px 26px -16px rgba(48, 33, 16, 0.75), 0 3px 6px rgba(52, 38, 20, 0.16), inset 0 0 0 1px rgba(120, 100, 66, 0.2);
   transform: translate3d(0, var(--shift, 0px), 0);
 }
-
 
 .lwc-sill-plate::before {
   position: absolute;
@@ -864,588 +1029,6 @@
   letter-spacing: 0.02em;
 }
 
-/* ---------- The pass ---------- */
-
-/* The pass pins itself: the wrapper supplies the scroll distance, the section stays
-   in place while the plate walks the rail, then the page carries on below it. */
-.lwc-pass-scroll {
-  position: relative;
-  height: 360vh;
-}
-
-.lwc-pass {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  padding: clamp(34px, 7vh, 74px) clamp(18px, 4vw, 58px) clamp(30px, 6vh, 64px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-  background: var(--lwc-paper);
-}
-
-.lwc-pass-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px 40px;
-  margin-bottom: clamp(20px, 4vh, 42px);
-}
-
-/* The pinned pass has to fit one screen, so the plate view gives way first. */
-@media (max-height: 820px) and (min-width: 861px) {
-  .lwc-pass-head {
-    margin-bottom: 18px;
-  }
-
-  .lwc-pass-head p {
-    font-size: 13px;
-  }
-
-  .lwc-pass-body {
-    margin-top: 18px;
-    padding-top: 18px;
-  }
-
-  .lwc-pass-scene {
-    max-height: 40vh;
-  }
-}
-
-.lwc-pass-head h2 {
-  font-size: clamp(32px, 4.6vw, 60px);
-  line-height: 0.98;
-  letter-spacing: -0.05em;
-}
-
-.lwc-pass-head p {
-  max-width: 34ch;
-  color: var(--lwc-muted);
-  font-size: 14.5px;
-  line-height: 1.62;
-}
-
-/* The moments sit in a quiet row: four buttons that move the page, never a second
-   control that can disagree with the scroll position. */
-.lwc-stops {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: clamp(16px, 3vh, 26px);
-}
-
-.lwc-stop {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  padding: 7px 11px;
-  color: var(--lwc-muted);
-  background: rgba(247, 242, 226, 0.55);
-  border: 1px solid var(--lwc-line);
-  border-radius: 2px;
-  cursor: pointer;
-  font-family: var(--lwc-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-}
-
-.lwc-stop b {
-  color: #a8997f;
-  font-size: 9px;
-  font-weight: 500;
-}
-
-.lwc-stop:hover {
-  color: var(--lwc-ink);
-  border-color: #b9c1b3;
-}
-
-.lwc-stop[aria-current='true'] {
-  color: var(--lwc-cream);
-  background: var(--lwc-ink);
-  border-color: var(--lwc-ink);
-}
-
-.lwc-stop[aria-current='true'] b {
-  color: var(--lwc-brass);
-}
-
-/* How far through the pass the page is: a number, a hairline, and what happens next. */
-.lwc-pass-meter {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: clamp(12px, 2.4vh, 20px);
-  color: #a8997f;
-  font-family: var(--lwc-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.lwc-pass-count {
-  color: var(--lwc-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.lwc-pass-count i {
-  color: #a8997f;
-  font-style: normal;
-}
-
-.lwc-pass-track {
-  position: relative;
-  flex: 1;
-  height: 1px;
-  min-width: 40px;
-  background: var(--lwc-line);
-  overflow: hidden;
-}
-
-.lwc-pass-track i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--pass-p, 0) * 100%);
-  background: var(--lwc-brass-deep);
-}
-
-.lwc-pass-cue {
-  margin-left: auto;
-  color: #7d7667;
-  white-space: nowrap;
-}
-
-/* The service line: one plate walking a drawn curve from the chair, through the
-   kitchen and the pass, and back again. Page scroll is the only thing driving it. */
-.lwc-service-track {
-  position: relative;
-  min-height: clamp(290px, 47vh, 460px);
-  cursor: grab;
-  touch-action: pan-y;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Holding the rail and pulling scrubs the pinned pass on a mouse. */
-.lwc-service-track:active {
-  cursor: grabbing;
-}
-
-.lwc-service-inner {
-  position: absolute;
-  inset: 26px 0;
-}
-
-.lwc-service-path {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.lwc-service-line {
-  fill: none;
-  stroke: #ccd3c7;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.lwc-service-line.is-done {
-  stroke: var(--lwc-brass-deep);
-  stroke-width: 2;
-  stroke-dasharray: 100;
-  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-
-/* The stops are buttons now, with a wide invisible target and the old dot drawn on
-   top, so the rail is clickable without the dots growing on screen. */
-.lwc-service-node {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  cursor: pointer;
-  appearance: none;
-}
-
-.lwc-service-node::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  background: var(--lwc-paper);
-  border: 1px solid #c3cbbc;
-  border-radius: 50%;
-  transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
-}
-
-.lwc-service-node.is-done::before {
-  background: var(--lwc-brass-deep);
-  border-color: var(--lwc-brass-deep);
-}
-
-.lwc-service-node:hover::before,
-.lwc-service-node:focus-visible::before {
-  transform: scale(1.55);
-}
-
-.lwc-service-node:focus-visible {
-  outline: 2px solid var(--lwc-brass-deep);
-  outline-offset: 1px;
-}
-
-.lwc-node-label {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 1px);
-  padding: 3px 6px;
-  color: var(--lwc-cream);
-  background: rgba(27, 44, 34, 0.9);
-  border-radius: 2px;
-  font-family: var(--lwc-mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, -2px);
-  transition: opacity 0.18s ease, transform 0.18s ease;
-  pointer-events: none;
-}
-
-.lwc-service-node:hover .lwc-node-label,
-.lwc-service-node:focus-visible .lwc-node-label {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.lwc-service-plate {
-  position: absolute;
-  left: var(--plate-x, 50%);
-  top: var(--plate-y, 0%);
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  padding: 0;
-  background: radial-gradient(circle at 50% 42%, #f8f3e8 0 62%, #f3ede1 63% 100%);
-  border: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #e8deca, 0 12px 22px rgba(18, 36, 29, 0.16);
-  /* Position is written every frame from the scroll progress, so it must not ease:
-     an easing curve here would leave the plate lagging behind the wheel. */
-  transform: translate(-50%, -50%);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-  cursor: pointer;
-  appearance: none;
-}
-
-.lwc-service-plate:hover,
-.lwc-service-plate:focus-visible {
-  transform: translate(-50%, -50%) scale(1.08);
-  box-shadow: 0 0 0 1px #d9c9a8, 0 16px 26px rgba(18, 36, 29, 0.22);
-}
-
-.lwc-service-plate:focus-visible {
-  outline: 2px solid var(--lwc-brass-deep);
-  outline-offset: 3px;
-}
-
-.lwc-service-plate i {
-  width: 38px;
-  height: 38px;
-  background-size: cover;
-  background-position: center;
-  border-radius: 50%;
-}
-
-.lwc-pass-body {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1.02fr) minmax(0, 0.92fr);
-  gap: clamp(18px, 3.4vw, 52px);
-  margin-top: clamp(18px, 3vh, 32px);
-  padding-top: clamp(20px, 3vh, 34px);
-  border-top: 1px solid var(--lwc-line);
-}
-
-.lwc-pass-copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  align-items: flex-start;
-}
-
-.lwc-pass-copy h3 {
-  font-size: clamp(25px, 2.8vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-}
-
-.lwc-pass-copy p {
-  max-width: 42ch;
-  color: var(--lwc-muted);
-  font-size: 15px;
-  line-height: 1.68;
-}
-
-/* Keyed on the stage, so every stop's copy arrives with the plate. */
-.lwc-pass-copy-in {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  width: 100%;
-  animation: lwc-pass-copy-in 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-
-@keyframes lwc-pass-copy-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.lwc-stage-time {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 9px;
-  color: #a83521;
-  background: #efe7d8;
-  border: 1px solid #eae1cd;
-  border-radius: 2px;
-  font-family: var(--lwc-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.lwc-stage-facts {
-  display: grid;
-  gap: 9px;
-  width: 100%;
-  max-width: 44ch;
-  margin: 2px 0 0;
-  padding: 0;
-}
-
-.lwc-stage-facts > div {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 14px;
-  padding-top: 9px;
-  border-top: 1px dashed rgba(19, 54, 43, 0.16);
-}
-
-.lwc-stage-facts dt {
-  color: #7d7667;
-  font-family: var(--lwc-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.lwc-stage-facts dd {
-  margin: 0;
-  color: var(--lwc-ink);
-  font-size: 13.5px;
-  line-height: 1.5;
-}
-
-@media (max-width: 560px) {
-  .lwc-stage-facts > div {
-    grid-template-columns: 1fr;
-    gap: 3px;
-  }
-}
-
-.lwc-signal {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  color: #395845;
-  background: #f2ede4;
-  border: 1px solid #ede7da;
-  border-radius: 2px;
-  font-family: var(--lwc-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-}
-
-.lwc-signal i {
-  width: 5px;
-  height: 5px;
-  background: #4e7e61;
-  border-radius: 50%;
-}
-
-.lwc-pass-scene {
-  position: relative;
-  aspect-ratio: 16 / 11;
-  overflow: hidden;
-  background: #ebe3d2;
-  border-radius: 3px;
-  isolation: isolate;
-}
-
-/* One photo per stop, stacked and cross-faded so only the plate travels the rail. */
-.lwc-scene-photo {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter: saturate(0.94) contrast(1.02);
-  opacity: 0;
-  transform: scale(1.02);
-  transition: opacity 0.55s ease, transform 1.4s ease;
-}
-
-.lwc-scene-photo.is-active {
-  opacity: 1;
-  transform: scale(1.07);
-}
-
-.lwc-scene-tag {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  padding: 7px 11px;
-  color: var(--lwc-cream);
-  background: rgba(27, 44, 34, 0.86);
-  font-family: var(--lwc-mono);
-  font-size: 10px;
-  line-height: 1;
-  border-radius: 2px;
-}
-
-.lwc-cook {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  display: flex;
-  gap: 6px;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.lwc-pass[data-stage='1'] .lwc-cook {
-  opacity: 1;
-}
-
-.lwc-cook i {
-  display: block;
-  width: 2px;
-  height: 22px;
-  background: rgba(255, 252, 238, 0.9);
-  border-radius: 2px;
-  filter: blur(1px);
-  animation: lwc-steam-rise 3s ease-in-out infinite;
-}
-
-.lwc-cook i:nth-child(2) { animation-delay: 0.9s; height: 30px; }
-
-/* ---------- Gallery ---------- */
-
-.lwc-gallery {
-  display: flex;
-  min-height: min(72vh, 560px);
-  background: var(--lwc-room);
-  border-top: 1px solid rgba(247, 242, 226, 0.14);
-}
-
-.lwc-panel {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  border-left: 1px solid rgba(247, 242, 226, 0.16);
-  transition: flex-grow 0.62s cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-
-.lwc-panel:first-child {
-  border-left: 0;
-}
-
-.lwc-panel-photo {
-  position: absolute;
-  inset: -12%;
-  background-image: url('/images/cafe-food-montage.png');
-  background-size: 200% 200%;
-  background-repeat: no-repeat;
-  filter: saturate(0.82) brightness(0.72);
-  translate: 0 var(--shift, 0px);
-  transform: scale(1.02);
-  transition: filter 0.5s ease, transform 0.24s ease;
-  will-change: transform, translate;
-}
-
-.lwc-panel[data-crop='0'] .lwc-panel-photo { background-position: 0 0; }
-.lwc-panel[data-crop='1'] .lwc-panel-photo { background-position: 100% 0; }
-.lwc-panel[data-crop='2'] .lwc-panel-photo { background-position: 0 100%; }
-.lwc-panel[data-crop='3'] .lwc-panel-photo { background-position: 100% 100%; }
-
-.lwc-panel-cap {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: clamp(18px, 2.6vw, 30px);
-  color: #f7f3ea;
-  background: linear-gradient(rgba(7, 21, 18, 0), rgba(7, 21, 18, 0.82) 68%);
-}
-
-.lwc-panel-cap h3 {
-  font-size: clamp(19px, 1.9vw, 26px);
-  line-height: 1.1;
-}
-
-.lwc-panel-cap p {
-  max-width: 26ch;
-  margin-top: 7px;
-  color: #eee8dc;
-  font-size: 13.5px;
-  line-height: 1.55;
-  opacity: 0;
-  transform: translate3d(0, 8px, 0);
-  transition: opacity 0.34s ease, transform 0.34s ease;
-}
-
-@media (hover: hover) {
-  .lwc-panel:hover {
-    flex-grow: 1.4;
-  }
-
-  .lwc-panel:hover .lwc-panel-photo {
-    filter: saturate(1) brightness(0.9);
-    transform: scale(1.06);
-  }
-
-  .lwc-panel:hover .lwc-panel-cap p,
-  .lwc-panel:focus-within .lwc-panel-cap p {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* ---------- Booking close ---------- */
 
 .lwc-close {
@@ -1544,6 +1127,7 @@
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1020px) {
+
   .lwc-hero {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
@@ -1567,184 +1151,20 @@
 }
 
 @media (max-width: 860px) {
-  /* The pass pins on phones too. The wrapper supplies the scroll distance and the
-     screen holds still while the plate walks its four stops; only after "Back with
-     you" has been reached does the page carry on to the gallery. */
-  .lwc-pass-scroll {
-    height: 300vh;
-    background: var(--lwc-paper);
-  }
-
-  .lwc-pass {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    height: 100svh;
-    min-height: 0;
-    overflow: hidden;
-    padding: 18px 18px 16px;
-    justify-content: center;
-  }
-
-  /* One phone screen has to hold the plate, the copy and the four stops, so the
-     head tightens up and the photo panel gives way to the rail itself. */
-  .lwc-pass-head {
-    display: block;
-    margin-bottom: 12px;
-  }
-
-  .lwc-pass-head h2 {
-    font-size: clamp(26px, 8vw, 34px);
-  }
-
-  .lwc-pass-head p {
-    max-width: none;
-    margin-top: 6px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .lwc-stops {
-    gap: 5px;
-    margin-bottom: 8px;
-  }
-
-  .lwc-pass-meter {
-    gap: 8px;
-    margin-bottom: 10px;
-    font-size: 9px;
-  }
-
-  .lwc-pass-cue {
-    font-size: 9px;
-    letter-spacing: 0.03em;
-  }
-
-  /* Hover labels have no hover to answer on a phone, and the rail is small. */
-  .lwc-node-label {
-    display: none;
-  }
-
-  .lwc-pass-copy-in {
-    gap: 8px;
-  }
 
   .lwc-intro,
-  .lwc-pass-body,
   .lwc-close-main {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .lwc-pass-body {
-    gap: 12px;
-    margin-top: 6px;
-    padding-top: 12px;
-  }
-
-  .lwc-service-track {
-    display: block;
-    min-height: 138px;
-  }
-
-  .lwc-service-inner {
-    inset: 16px 0;
-  }
-
-  .lwc-service-plate {
-    width: 44px;
-    height: 44px;
-  }
-
-  .lwc-service-plate i {
-    width: 30px;
-    height: 30px;
-  }
-
-  /* The photo is a desktop flourish; on a phone the rail and the live copy already
-     show the plate moving, and the screen has no room for both. */
-  .lwc-pass-scene {
-    display: none;
-  }
-
-  .lwc-pass-copy {
-    justify-content: flex-start;
-  }
-
-  .lwc-pass-copy h3 {
-    font-size: 22px;
-  }
-
-  .lwc-pass-copy p {
-    max-width: none;
-    font-size: 13px;
-    line-height: 1.55;
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* The two fact rows are the first thing to give way when the screen is short. */
-  .lwc-stage-facts {
-    display: none;
-  }
-
-  .lwc-signal {
-    margin-top: 2px;
-    padding: 6px 10px;
-    font-size: 10px;
   }
 
   .lwc-intro {
     padding-block: 54px;
   }
 
-  .lwc-gallery {
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .lwc-panel {
-    min-height: 320px;
-    border-left: 0;
-    border-top: 1px solid rgba(247, 242, 226, 0.16);
-  }
-
-  .lwc-panel:first-child {
-    border-top: 0;
-  }
-
-  .lwc-panel-cap p {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Short phone screens (and phones held sideways) get a tighter pinned pass rather
-   than a clipped one: fewer copy lines, a lower rail, no standfirst. */
-@media (max-width: 860px) and (max-height: 700px) {
-  .lwc-pass-head p {
-    display: none;
-  }
-
-  .lwc-service-track {
-    min-height: 104px;
-  }
-
-  .lwc-pass-copy p {
-    -webkit-line-clamp: 3;
-  }
-
-  .lwc-signal {
-    display: none;
-  }
 }
 
 @media (max-width: 720px) {
+
   .lwc-nav {
     display: none;
   }
@@ -1760,6 +1180,19 @@
     width: 44px;
     height: 44px;
     margin-left: auto;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .lwc-head-menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
     color: inherit;
     background: transparent;
     border: 1px solid currentColor;
@@ -1785,24 +1218,13 @@
     margin-left: 0;
   }
 
-  .lwc-stop {
-    padding: 6px 9px;
-    font-size: 9.5px;
-  }
-
   .lwc-close-foot {
     font-size: 11.5px;
   }
 }
 
-@media (max-width: 420px) {
-  .lwc-stop {
-    padding: 6px 8px;
-    font-size: 9px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+
   .lwc-page *,
   .lwc-page *::before,
   .lwc-page *::after {
@@ -1813,7 +1235,7 @@
   .lwc-page [data-parallax],
   .lwc-page .lwc-garden,
   .lwc-page .lwc-sill-plate,
-  .lwc-page .lwc-panel-photo,
+  .lwc-page .lwc-gallery-drum,
   .lwc-page .lwc-glass-light,
   .lwc-page .lwc-glass-sheen {
     transform: none !important;
@@ -1964,6 +1386,7 @@
 }
 
 @media (max-width: 720px) {
+
   .lwc-hero-foot .lwc-seats {
     margin-left: 0;
   }
@@ -1977,7 +1400,6 @@
     display: none;
   }
 }
-
 
 /* ---------- Crossing the threshold into the café ---------- */
 
@@ -2099,19 +1521,21 @@
 }
 
 @media (max-width: 1020px) {
+
   .lwc-window-wrap {
     grid-column: 1;
   }
 }
 
-
 @media (max-width: 420px) {
+
   .lwc-seats-label {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .lwc-page .lwc-hero-copy,
   .lwc-page .lwc-window {
     opacity: 1 !important;
@@ -2239,12 +1663,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .lwc-entry-route {
     display: none;
   }
 }
 
 @media (max-width: 720px) {
+
   .lwc-route-track {
     stroke-width: 3.4;
   }
@@ -2270,20 +1696,5 @@
 
   .lwc-route-label {
     font-size: 24px;
-  }
-}
-
-/* With motion off, the pass simply scrolls: no pin, no plate travel. */
-@media (prefers-reduced-motion: reduce) {
-  .lwc-pass-scroll {
-    height: auto;
-  }
-
-  .lwc-pass {
-    position: static;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-    padding-block: 54px;
   }
 }
