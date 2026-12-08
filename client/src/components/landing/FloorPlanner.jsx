@@ -35,7 +35,7 @@ const STATUS = {
 const TAG = {
   available: 'Free',
   occupied: 'Seated',
-  reserved: 'Held',
+  reserved: 'Reserved',
   maintenance: 'Closed',
   unknown: '…',
 };
@@ -48,7 +48,7 @@ const SPOTS = [
 
 const ROW_LABEL = ['counter row', 'back row'];
 
-const FloorPlanner = ({ tables, floor, profile, onBook }) => {
+const FloorPlanner = ({ tables, floor, profile, onBook, booked = null }) => {
   const [picked, setPicked] = useState('');
   const [slot, setSlot] = useState('');
   const [hint, setHint] = useState('');
@@ -64,6 +64,23 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
       capacity: 4,
     }));
 
+  // A booking made on this page is held here too, so the chart keeps the table it just
+  // took instead of waiting for the socket to say so.
+  const held = useMemo(() => {
+    if (!booked?.tableId) return null;
+    const table = list.find((entry) => entry.tableId === booked.tableId);
+    const startsAt = booked.reservation?.startsAt || booked.startsAt || '';
+    if (!table || !startsAt) return null;
+    const index = list.indexOf(table);
+    return {
+      table,
+      startsAt,
+      number: String(table.displayName || '').replace(/\D/g, '') || String(index + 1),
+      row: ROW_LABEL[index < 3 ? 0 : 1],
+      time: formatTimeOnly(new Date(startsAt)),
+    };
+  }, [booked, list]);
+
   const slots = useMemo(() => serviceSlots(profile?.hours), [profile]);
 
   useEffect(() => () => window.clearTimeout(nudgeTimer.current), []);
@@ -76,9 +93,13 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
   const stale = Boolean(chosen && chosen.status && chosen.status !== 'available' && chosen.status !== 'unknown');
   const pickedTable = stale ? null : chosen;
   const pickId = pickedTable ? picked : '';
-  const hintText = hint || (stale
-    ? `${chosen.displayName || chosen.tableId} is no longer free — pick another table.`
-    : '');
+  // A table this tab just booked is also "stale" (it is reserved now), so the booking's
+  // own confirmation comes first and the refusal only speaks for someone else's change.
+  const hintText = hint || (heldOnly
+    ? `Table ${heldOnly.number} is reserved at ${heldOnly.time}, and held for thirty minutes past it.`
+    : stale
+      ? `${chosen.displayName || chosen.tableId} is no longer free — pick another table.`
+      : '');
 
   const pickedIndex = pickedTable ? list.indexOf(pickedTable) : -1;
   const pickedNumber = pickedTable
@@ -86,9 +107,27 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
     : '';
   const pickedRow = pickedTable ? ROW_LABEL[pickedIndex < 3 ? 0 : 1] : '';
   const slotLabel = slot ? formatTimeOnly(new Date(slot)) : '';
+  // The booking this tab just made: the card keeps it instead of falling back to
+  // "No table yet" the moment the pick is released as reserved.
+  const heldOnly = held && !pickedTable ? held : null;
+  const cardNumber = pickedTable ? pickedNumber : (heldOnly ? heldOnly.number : '');
+  const cardRow = pickedTable ? pickedRow : (heldOnly ? heldOnly.row : '');
+  // A held time stays on the row in its own colour: nobody could sit down for it, either
+  // because the table you are looking at is booked then or because the room is.
+  const roomHasFreeTable = list.some((table) => {
+    const status = table.status || 'unknown';
+    return status === 'available' || status === 'unknown';
+  });
+  const slotReserved = (date) => {
+    if (!roomHasFreeTable) return true;
+    const startsAt = pickedTable?.reservation?.startsAt || heldOnly?.startsAt;
+    if (!startsAt) return false;
+    return Math.abs(new Date(date).getTime() - new Date(startsAt).getTime()) < 30 * 60 * 1000;
+  };
 
   const choose = (table) => {
     const status = table.status || 'unknown';
+    const heldAt = table.reservation?.startsAt ? formatTimeOnly(table.reservation.startsAt) : '';
     // An unreachable API says "checking", not "taken": the chart stays pickable rather
     // than dead-ending every guest on a failed socket.
     if (status === 'available' || status === 'unknown') {
@@ -101,7 +140,7 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
     setHint(status === 'occupied'
       ? `${label} is seated right now.${nearest ? ` ${nearest.displayName || nearest.tableId} is free.` : ''}`
       : status === 'reserved'
-        ? `${label} is held for a booking later today.${nearest ? ` ${nearest.displayName || nearest.tableId} is free.` : ''}`
+        ? `${label} is reserved${heldAt ? ` at ${heldAt}` : ' for a booking later today'} — pick another table.${nearest ? ` ${nearest.displayName || nearest.tableId} is free.` : ''}`
         : `${label} is not in service today.`);
     setNudged(table.tableId);
     window.clearTimeout(nudgeTimer.current);
@@ -142,6 +181,7 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
                 const number = String(table.displayName || '').replace(/\D/g, '') || String(index + 1);
                 const seats = Number(table.capacity || 4);
                 const row = index < 3 ? 'counter' : 'back';
+                const heldAt = table.reservation?.startsAt ? formatTimeOnly(table.reservation.startsAt) : '';
                 return (
                   <button
                     key={table.tableId || index}
@@ -151,14 +191,14 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
                     data-state={status}
                     data-row={row}
                     aria-pressed={isPicked}
-                    aria-label={`${table.displayName || table.tableId}, ${seats} seats, ${STATUS[status] || status}`}
+                    aria-label={`${table.displayName || table.tableId}, ${seats} seats, ${STATUS[status] || status}${status === 'reserved' && heldAt ? ` at ${heldAt}` : ''}`}
                     onClick={() => choose(table)}
                   >
                     <span className="lwc-plate-pin" aria-hidden="true" />
                     <span className="lwc-plate-hole" aria-hidden="true" />
                     <span className="lwc-plate-face" aria-hidden="true">
                       <b>{number}</b>
-                      <small>{seats} seats</small>
+                      <small>{status === 'reserved' && heldAt ? heldAt : `${seats} seats`}</small>
                       <i className="lwc-plate-dot" />
                     </span>
                     <span className="lwc-plate-tag" aria-hidden="true">{TAG[status] || '…'}</span>
@@ -186,52 +226,58 @@ const FloorPlanner = ({ tables, floor, profile, onBook }) => {
           </div>
 
           <ol className="lwc-reserve-steps">
-            <li data-done={pickedTable ? 'true' : undefined}>
+            <li data-done={pickedTable || heldOnly ? 'true' : undefined}>
               <span aria-hidden="true">1</span>
               <div>
                 <b>Pick a table</b>
-                <small>{pickedTable ? `Table ${pickedNumber} · ${pickedRow}` : 'Six tables · two rows of three'}</small>
+                <small>{pickedTable ? `Table ${pickedNumber} · ${pickedRow}` : heldOnly ? `Table ${heldOnly.number} · reserved` : 'Six tables · two rows of three'}</small>
               </div>
             </li>
-            <li data-done={slot ? 'true' : undefined}>
+            <li data-done={(pickedTable && slot) || heldOnly ? 'true' : undefined}>
               <span aria-hidden="true">2</span>
               <div>
                 <b>Pick a time</b>
-                <small>{slotLabel || 'Half-hour slots until closing'}</small>
+                <small>{pickedTable ? slotLabel || 'Half-hour slots until closing' : heldOnly ? heldOnly.time : 'Half-hour slots until closing'}</small>
               </div>
             </li>
           </ol>
 
-          <div className="lwc-reserve-slot" data-filled={pickedTable ? 'true' : undefined} aria-hidden="true">
+          <div className="lwc-reserve-slot" data-filled={cardNumber ? 'true' : undefined} aria-hidden="true">
             <span className="lwc-slot-clip" />
-            <b>{pickedTable ? pickedNumber : '—'}</b>
-            <small>{pickedTable ? pickedRow : 'No table yet'}</small>
+            <b>{cardNumber || '—'}</b>
+            <small>{cardRow || 'No table yet'}</small>
           </div>
 
           <div className="lwc-chips" role="group" aria-label="Choose a time">
             {slots.map((date) => {
               const value = toLocalInput(date);
+              const label = formatTimeOnly(date);
+              const reserved = slotReserved(date);
               return (
                 <button
                   key={value}
                   type="button"
                   className="lwc-chip"
+                  data-state={reserved ? 'reserved' : undefined}
                   aria-pressed={slot === value}
-                  disabled={!pickedTable}
+                  aria-label={reserved ? `${label} — reserved` : undefined}
+                  disabled={!pickedTable || reserved}
                   onClick={() => setSlot(value)}
                 >
-                  {formatTimeOnly(date)}
+                  {label}
                 </button>
               );
             })}
           </div>
 
           <button className="lwc-btn lwc-book-cta" type="button" onClick={book} disabled={!pickedTable || !slot}>
-            {pickedTable && slot
-              ? `Hold table ${pickedNumber} at ${slotLabel}`
-              : pickedTable
-                ? 'Choose a time'
-                : 'Pick a table'}
+            {heldOnly
+              ? `Reserved · ${heldOnly.time}`
+              : pickedTable && slot
+                ? `Hold table ${pickedNumber} at ${slotLabel}`
+                : pickedTable
+                  ? 'Choose a time'
+                  : 'Pick a table'}
             <ArrowRight size={17} />
           </button>
 

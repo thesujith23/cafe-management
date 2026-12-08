@@ -302,6 +302,7 @@ const AdminDashboardPage = () => {
             ? {
                 ...t,
                 status: newStatus,
+                reservation: newStatus === 'available' ? null : t.reservation,
                 currentCustomer:
                   newStatus === 'available'
                     ? { name: '', phone: '', guests: 1 }
@@ -336,7 +337,7 @@ const AdminDashboardPage = () => {
       setTables((prev) =>
         prev.map((t) =>
           t._id === tableId || t.tableId === tableId
-            ? { ...t, status: 'available', currentCustomer: { name: '', phone: '', guests: 1 }, activeOrders: [] }
+            ? { ...t, status: 'available', reservation: null, currentCustomer: { name: '', phone: '', guests: 1 }, activeOrders: [] }
             : t
         )
       );

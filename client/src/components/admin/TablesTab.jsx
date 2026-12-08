@@ -54,6 +54,8 @@ const TablesTab = ({ tables, onFreeTable, onSeatTable, onShowStandee }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {tables.map((table) => {
           const isOccupied = table.status === 'occupied';
+          const isReserved = table.status === 'reserved';
+          const reservation = table.reservation?.startsAt ? table.reservation : null;
           const hasCustomer = table.currentCustomer?.name;
           const token = table.currentQrToken?.token || table.token || `demo-token-${table.tableId}`;
           const tableUrl = `${window.location.origin}/table/${token}`;
@@ -62,7 +64,11 @@ const TablesTab = ({ tables, onFreeTable, onSeatTable, onShowStandee }) => {
             <div
               key={table._id}
               className={`bg-white rounded-3xl border p-5 shadow-2xs transition-all space-y-4 ${
-                isOccupied ? 'border-rose-300 ring-2 ring-rose-100' : 'border-thistle-700 hover:border-dusty_mauve'
+                isOccupied
+                  ? 'border-rose-300 ring-2 ring-rose-100'
+                  : isReserved
+                    ? 'border-amber-300 ring-2 ring-amber-100'
+                    : 'border-thistle-700 hover:border-dusty_mauve'
               }`}
             >
               <div className="flex items-start justify-between">
@@ -81,7 +87,11 @@ const TablesTab = ({ tables, onFreeTable, onSeatTable, onShowStandee }) => {
                     className={`px-3 py-1 rounded-full text-xs font-bold font-aleo capitalize inline-block ${
                       isOccupied
                         ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                        : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : isReserved
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : table.status === 'maintenance'
+                            ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                     }`}
                   >
                     {table.status}
@@ -131,8 +141,26 @@ const TablesTab = ({ tables, onFreeTable, onSeatTable, onShowStandee }) => {
                 </div>
               ) : (
                 <div className="p-3.5 rounded-2xl bg-lavender_blush-900/60 border border-thistle-800 text-xs text-thistle-400 flex items-center justify-between font-aleo">
-                  <span>No guest seated</span>
-                  <span className="text-[10px] font-semibold text-emerald-600">Ready for Seating</span>
+                  <span>{isReserved ? 'Held for a later booking' : 'No guest seated'}</span>
+                  <span className={`text-[10px] font-semibold ${isReserved ? 'text-amber-600' : 'text-emerald-600'}`}>
+                    {isReserved ? 'Not seated yet' : 'Ready for Seating'}
+                  </span>
+                </div>
+              )}
+
+              {/* The booking the guest made on the landing page, with its own time. */}
+              {reservation && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 font-aleo">
+                  <div className="flex items-center justify-between font-bold text-amber-800">
+                    <span>Reserved</span>
+                    <span className="px-2 py-0.5 rounded-md bg-amber-100 text-[10px] font-bold font-futura">
+                      Held {formatTimeOnly(reservation.startsAt)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-amber-800/90">
+                    {reservation.guests || 1} {reservation.guests === 1 ? 'guest' : 'guests'}
+                    {reservation.customerName ? ` · ${reservation.customerName}` : ''}
+                  </div>
                 </div>
               )}
 

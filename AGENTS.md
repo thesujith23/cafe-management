@@ -93,18 +93,22 @@ turns the same way, and a booking room you pick a table and a time in. At the en
 outward and the page travels into the café, handing over to `/cafe`.
 
 The ordering section is **the docket**, not another drawing of the room. `GuestJourney.jsx` is a pinned
-260vh wrapper (sticky 100vh stage on ≥1101px) holding one paper receipt under a brass clip on the counter:
+260vh wrapper (sticky 100vh stage on ≥1101px, 200vh on ≥901×860px) holding one paper receipt under a brass
+clip on the counter:
 four rows, pre-printed and blank so nothing jumps as it fills. The landing paint loop writes `--how-p` on
 `.lwc-how-pin` the way it writes `--hero-p` and `--gal-a`, and marks each `.lwc-docket-row` as
-`data-printed` once the scroll reaches it; that attribute is what runs the row's print-in and its stamp
-(`Opened`, `Paid`, `In the pan`, `Ready`), so each animation happens once instead of restarting. A pointer
-listener writes `--mx` / `--my` on the same pin, and the tiled wall, the ghost numeral, the ticket line and
-the shelf read it at different rates. Flat fills, one ink line, hard shadows, `--pop` overshoot on the
+`data-printed` as the scroll reaches it — at fixed points along the pin where the stage is held, and by the
+row's own position where it is not; that attribute is what runs the row's print-in and its stamp (`Opened`,
+`Paid`, `In the pan`, `Ready`), so each animation happens once instead of restarting. A pointer listener
+writes `--mx` / `--my` on the same pin, and the tiled wall, the ghost numeral, the ticket line and the shelf
+read it at different rates; a phone has no cursor, so there the same variables are written from the scroll. Flat fills, one ink line, hard shadows, `--pop` overshoot on the
 stamps; the only gradients are the lamp glow and the counter's light pool. Copy stays at four labels and
 four lines of six to eight words, the guest-menu link lives in row 04, and Finnegan looks over the docket's
-bottom edge (removable). Below 1101px and under `prefers-reduced-motion` the pin is off and every row and
-stamp is shown already printed — do not bring back a sideways track, a per-station `--sp`, a ruler or four
-separate scene drawings.
+bottom edge (removable). Phones do not hold the receipt (it is taller than the screen), so the pin is off
+there and the rows print and stamp one after another as they climb the viewport; under
+`prefers-reduced-motion` every row and stamp is shown already printed. The tiled wall, the hanging tickets
+and the shelf are shown at every width, only smaller below 1100px — do not bring back a sideways track, a
+per-station `--sp`, a ruler or four separate scene drawings.
 
 The booking section is `FloorPlanner.jsx`, **the host's chart**: a framed plan with six brass `.lwc-plate`
 buttons pinned at the room's own table positions. Those come from `TABLE_SPOTS` in
@@ -113,14 +117,25 @@ component (22 / 50 / 78 across, 45 / 73 down), so TBL-001–003 are the counter 
 row. The chart also marks the kitchen and pass along the top, the counter top-right, the courtyard windows
 down the left and the garden outside the right edge. **If a table moves in the 3D room, move it here too**:
 the chart and the walkthrough are the same café. Status lives on the plate: free (bright brass, green dot),
-seated (plate turned flat, dark band), reserved (paper "Held" slip), out of service (plate lifted, empty pin
-hole, "Closed"), and `checking` when the API is unreachable — a normal, pickable plate with a pulsing tag,
-so a dead socket never traps a guest. Picking lifts the plate, dims the rest and clips its number into
-`.lwc-reserve-slot`; the reservation card then takes the time. Two steps sit above the chips from
+seated (plate turned flat, dark band), reserved (rust face, lit dot, a cream "Reserved" slip and the held
+time under the number), out of service (plate lifted, empty pin hole, "Closed"), and `checking` when the
+API is unreachable — a normal, pickable plate with a pulsing tag, so a dead socket never traps a guest.
+**Reserved is never painted as free, and its time is never thrown away**: the landing page keeps
+`table.reservation` from `/api/tables` and from the socket, the plate and the reserved chip both print it,
+and a booking accepted in this tab is written into local state (`onBooked` → `applyBooking`) so the plate
+turns reserved even with no socket. Picking lifts the plate, dims the rest and clips its number into
+`.lwc-reserve-slot`; the reservation card then takes the time. A slot nobody could sit down for — the
+picked table's own booking, or a room with no free table — stays on the chip row in the same rust with
+`data-state="reserved"` instead of greying out. After a booking the card keeps that state (step 1 reads
+"reserved", step 2 the time, the button `Reserved · 7:30 pm`) rather than resetting to "No table yet";
+picking another plate restores the normal flow. Two steps sit above the chips from
 `serviceSlots(profile.hours)`; the button opens `BookingModal` with both the table and the slot —
 `openBooking(tableId, startsAt)` in the landing page, `initialStartsAt` in the modal — and `toLocalInput` in
 `utils/formatters.js` is still the only place a `datetime-local` string is built. A pick that goes stale
-releases during render and says why. **Never describe the room as "four inside, two in the garden"**: all
+releases during render and says why. The plan and the reservation card share one stretched grid row
+(`align-items: stretch`), so on a desktop they end on the same line instead of leaving a ragged gap; the
+chart holds a fixed 660px width and the card's table ticket (`.lwc-reserve-slot`, `flex: 1 1 auto`) is what
+absorbs the spare height. **Never describe the room as "four inside, two in the garden"**: all
 six tables are inside; the garden is outside the windows.
 
 Below 720px the header's five links collapse into a 44px menu button that opens a paper sheet from the
@@ -174,7 +189,10 @@ clips, and `.lwc-cut.is-in` opens it.
 On a desktop (≥901px) the hero is pinned inside `.lwc-hero-pin` for 124vh of travel, and the existing
 `--hero-p` variable drives the door leaf, the sill plate, the glass sheen and the three title lines as you
 scroll. The paint loop measures travel as pin height minus one viewport, so `--hero-p` reaches 1 exactly
-when the pin releases instead of leaving a held-but-empty tail. Phones do not pin. The `FoodTurntable` section between the intro and Visit is **the food, turned**: the four plated dishes
+when the pin releases instead of leaving a held-but-empty tail. Phones do not pin: the loop reads whether
+the hero is really `sticky` and, where it is not, takes `--hero-p` from the hero's own position as it leaves,
+so the door still opens instead of snapping to 1 on the first pixel. The window's tilt comes from the cursor
+on a desktop and from the scroll on touch. The `FoodTurntable` section between the intro and Visit is **the food, turned**: the four plated dishes
 (thali, dosa, cold coffee, brownie) as the café's own menu photos on a CSS-3D drum of four faces, 90°
 apart, inside a pinned wrapper. The paint loop writes `--gal-a` (0° → −270°) against the pin exactly as
 it writes `--hero-p`, so the hero and the drum are the only scroll-scrubbed elements on the page. Each
@@ -184,9 +202,11 @@ click-to-zoom: the turn is the interaction, so nothing important sits behind a t
 `.lwc-pass-wall`, the kitchen it comes out of: tiled wall, warm aperture, a brass ticket line with three
 hanging slips, shelves of jars and plates, a light shaft and a counter edge with a light pool and contact
 shadow under the drum, all reading `--gal-p` (0 → 1, written beside `--gal-a`) so the wall drifts at a
-different rate than the tray turns. It is decoration: `pointer-events: none`, never over the photos, and
-hidden below 901px. Below 901px the
-drum is a native scroll-snap photo strip, and under reduced motion a still 2×2 grid. The pass elevation
+different rate than the tray turns. It is decoration: `pointer-events: none`, never over the photos, and it
+is shown at every width — only its jars, slips and shadow get smaller under 901px. Below 901px the drum is
+still the same 3D drum, turning on a 170vh pin against `--gal-a`, with `svh`-sized cards so the head, the
+tray and the wall fit one phone screen (44svh cards under 720px tall); under reduced motion it is a still
+2×2 grid. The pass elevation
 this replaced was a fourth drawing of a room the page already shows three times, so do not bring
 another view of the room back into this slot.
 

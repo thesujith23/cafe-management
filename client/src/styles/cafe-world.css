@@ -1570,7 +1570,7 @@ html.cafe-site-reveal-ready .site-order-story.is-visible { opacity: 1; transform
 
 .cafe-floor-legend i[data-state='available'] { background: #cfe2cf; }
 .cafe-floor-legend i[data-state='occupied'] { background: #f4d9c3; }
-.cafe-floor-legend i[data-state='reserved'] { background: #e9dfc0; }
+.cafe-floor-legend i[data-state='reserved'] { background: #a8452c; }
 
 @media (max-width: 620px) {
   .cafe-floor-legend { display: none; }

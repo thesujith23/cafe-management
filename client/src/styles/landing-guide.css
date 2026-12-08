@@ -1065,36 +1065,36 @@ a.lwc-hero-scroll:hover {
 }
 
 @media (max-width: 900px) {
+  /* The drum turns here too. It used to collapse into a flat swipe strip, which left the
+     one thing this section exists for — a tray physically turning — as a desktop-only
+     event. The pin is shorter and the cards are sized in svh so the head, the drum and
+     the wall behind it still fit one phone screen. */
+  .lwc-gallery-pin { min-height: 170vh; }
+
   .lwc-gallery-stage {
-    perspective: none;
+    --card-w: min(76vw, 340px);
+    --card-h: min(50svh, 380px);
+    position: sticky;
+    top: 0;
+    height: 100svh;
     min-height: 0;
-    padding-bottom: 34px;
-  }
-
-  .lwc-gallery-drum {
-    display: flex;
-    gap: 14px;
-    width: 100%;
-    height: auto;
-    padding: 4px 2px 10px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    transform: none !important;
-  }
-
-  .lwc-gallery-drum::-webkit-scrollbar { display: none; }
-
-  .lwc-dish {
-    position: relative;
-    inset: auto;
-    flex: 0 0 min(78vw, 360px);
-    height: clamp(330px, 56vh, 460px);
-    transform: none !important;
-    scroll-snap-align: center;
+    padding: 40px 18px 22px;
+    perspective: 1100px;
   }
 
   .lwc-gallery-note { display: none; }
+}
+
+/* Short phones: the head, the drum and its shadow still have to fit one screen. */
+@media (max-width: 900px) and (max-height: 720px) {
+  .lwc-gallery-stage {
+    --card-h: 44svh;
+    gap: 8px;
+    padding: 28px 14px 14px;
+  }
+
+  .lwc-gallery-head h2 { font-size: 24px; }
+  .lwc-gallery-head p { font-size: 12px; line-height: 1.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1675,6 +1675,20 @@ a.lwc-hero-scroll:hover {
   background: linear-gradient(90deg, rgba(220, 184, 122, 0), var(--gold));
 }
 
+/* The paper is held wherever a screen is tall enough to hold it: 260vh of travel on a
+   desktop, a shorter 200vh on a wide laptop or tablet. Where it is not held the section
+   scrolls straight past and the rows print as they arrive (see ProjectLandingPage). */
+@media (min-width: 901px) and (min-height: 860px) {
+  .lwc-how-pin { min-height: 200vh; }
+
+  .lwc-how-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 0;
+  }
+}
+
 @media (min-width: 1101px) {
   .lwc-how-pin { min-height: 260vh; }
 
@@ -1686,9 +1700,27 @@ a.lwc-hero-scroll:hover {
   }
 }
 
+/* The wall dressing used to be switched off on anything narrow. It is the same room, so
+   it stays — only smaller, and held away from the paper's edges. */
 @media (max-width: 1100px) {
-  .lwc-how-shelf,
-  .lwc-how-line { display: none; }
+  .lwc-how-line { left: 3%; right: 3%; top: 8%; }
+  .lwc-how-line i { width: 30px; height: 38px; }
+  .lwc-how-line i:nth-child(2) { height: 44px; }
+  .lwc-how-shelf { left: 2%; bottom: 16%; scale: .82; transform-origin: 0 100%; }
+}
+
+@media (max-width: 600px) {
+  .lwc-how-line i { width: 24px; height: 30px; }
+  .lwc-how-line i:nth-child(2) { height: 36px; }
+  .lwc-how-shelf { scale: .68; }
+}
+
+/* Narrow desktop and tablet landscape: the paper is held, so it has to fit the held
+   stage even where the receipt wraps more than it does on a wide monitor. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .lwc-docket-row { min-height: 68px; padding: 9px 0; }
+  .lwc-row-body small { display: none; }
+  .lwc-docket-brand { padding-bottom: 6px; }
 }
 
 @media (max-width: 900px) {
@@ -1702,18 +1734,6 @@ a.lwc-hero-scroll:hover {
   .lwc-how-cup { left: 2%; }
   .lwc-how-fox { right: 2%; left: auto; }
   .lwc-how-ghost { font-size: 150px; opacity: .5; }
-
-  /* Every row is already printed on a phone: no pin, no stamp to wait for. */
-  .lwc-docket-row .lwc-row-body {
-    opacity: 1;
-    animation: none;
-  }
-
-  .lwc-docket-row .lwc-stamp {
-    opacity: .92;
-    animation: none;
-    transform: rotate(-9deg) scale(1);
-  }
 }
 
 @media (max-height: 760px) and (min-width: 1101px) {
@@ -1762,9 +1782,13 @@ a.lwc-hero-scroll:hover {
   --pop: cubic-bezier(.34, 1.56, .64, 1);
 }
 
+/* The plan and the reservation card are one document: they start and finish on the same
+   lines. The card is a flex column, so spare height becomes breathing room instead of a
+   half-empty panel, and the plan's stage is capped so the two never drift apart on a
+   tall screen. Stacked below 1021px, where each is a full-width row of its own. */
 .lwc-book-grid {
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr);
-  align-items: start;
+  align-items: stretch;
   gap: clamp(20px, 3.6vw, 44px);
 }
 
@@ -1772,12 +1796,20 @@ a.lwc-hero-scroll:hover {
 
 .lwc-chart {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 12px;
+  /* One size at every desktop width, so the card beside it only ever has a little to
+     absorb and the plan is never blown up to page height on a wide screen. */
+  width: min(100%, 660px);
+  height: 100%;
+  justify-self: center;
   margin: 0;
 }
 
 .lwc-chart-frame {
   position: relative;
+  display: grid;
+  align-content: center;
   padding: clamp(11px, 1.6vw, 18px);
   background: #b98b55;
   border: 2px solid var(--ink);
@@ -2069,7 +2101,30 @@ a.lwc-hero-scroll:hover {
   background: #3f5245;
 }
 
-.lwc-plate[data-state="reserved"] .lwc-plate-tag { background: #ffd9a1; }
+/* Reserved is the state a guest is most likely to read as free, so it is the one plate
+   that is not brass: a rust face, a lit dot and its own held time under the number. */
+.lwc-plate[data-state="reserved"] .lwc-plate-face {
+  color: #fdf1e4;
+  background: #a8452c;
+  border-color: #6f2a1c;
+  box-shadow: inset 0 -5px 0 rgba(74, 28, 18, .35), 3px 4px 0 rgba(43, 63, 49, .28);
+  transform: rotate(-2deg);
+}
+
+.lwc-plate[data-state="reserved"] .lwc-plate-face small { color: #f7d2b4; }
+
+.lwc-plate[data-state="reserved"] .lwc-plate-dot {
+  background: #ffd9a8;
+  box-shadow: 0 0 0 1.5px rgba(74, 28, 18, .55);
+}
+
+.lwc-plate[data-state="reserved"] .lwc-plate-pin { background: #7d2f1e; }
+
+.lwc-plate[data-state="reserved"] .lwc-plate-tag {
+  color: #fdf3e6;
+  background: #8f2f1e;
+  border-color: #5f2013;
+}
 
 .lwc-plate[data-state="maintenance"] .lwc-plate-face {
   opacity: .16;
@@ -2218,7 +2273,10 @@ a.lwc-hero-scroll:hover {
   display: grid;
   place-items: center;
   gap: 1px;
-  height: 62px;
+  /* The card is as tall as the plan beside it; the spare height goes into this ticket,
+     which is the one part of the card that can grow without looking empty. */
+  flex: 1 1 auto;
+  min-height: 62px;
   background: rgba(43, 63, 49, .05);
   border: 1.5px dashed rgba(43, 63, 49, .38);
 }
@@ -2292,6 +2350,18 @@ a.lwc-hero-scroll:hover {
 .lwc-chip:disabled {
   opacity: .45;
   cursor: not-allowed;
+}
+
+/* A held time is not a dead control: it keeps the reserved colour and stays legible
+   instead of fading out with the chips that are only waiting for a table to be picked. */
+.lwc-chip[data-state="reserved"],
+.lwc-chip[data-state="reserved"]:disabled {
+  color: #fdf1e4;
+  background: #a8452c;
+  border-color: #6f2a1c;
+  box-shadow: inset 0 -2px 0 rgba(74, 28, 18, .25);
+  cursor: not-allowed;
+  opacity: 1;
 }
 
 .lwc-book .lwc-book-cta {
@@ -2503,9 +2573,17 @@ a.lwc-hero-scroll:hover {
 
 .lwc-gallery-drum { z-index: 2; }
 
+/* The kitchen stays behind the tray on a phone too — the drum turns there now, so the
+   wall has to turn with it. Only the pieces get smaller, never hidden. */
 @media (max-width: 900px) {
-  .lwc-pass-wall,
-  .lwc-pass-floor { display: none; }
+  .lwc-pass-shelf i { width: 13px; height: 25px; }
+  .lwc-pass-shelf i:nth-child(2) { height: 31px; }
+  .lwc-pass-shelf i:nth-child(3) { height: 20px; }
+  .lwc-pass-shelf b { width: 18px; height: 8px; }
+  .lwc-pass-line i { width: 26px; height: 34px; }
+  .lwc-pass-line i:nth-child(2) { height: 42px; }
+  .lwc-pass-shadow { height: 58px; }
+  .lwc-pass-mark { -webkit-text-stroke-width: 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

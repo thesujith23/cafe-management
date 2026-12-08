@@ -23,6 +23,7 @@ function ProjectLandingPage() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingTable, setBookingTable] = useState('');
   const [bookingStartsAt, setBookingStartsAt] = useState('');
+  const [booked, setBooked] = useState(null);
   const [tables, setTables] = useState(null);
   const [floorOffline, setFloorOffline] = useState(false);
   const [profile, setProfile] = useState(CAFE_PROFILE);
@@ -112,6 +113,10 @@ function ProjectLandingPage() {
             displayName: table.displayName,
             capacity: table.capacity,
             status: table.status,
+            // The chart shows a reserved table's own time, so it needs the booking too.
+            reservation: table.reservation?.startsAt
+              ? { startsAt: table.reservation.startsAt, guests: table.reservation.guests }
+              : null,
           })));
         })
         .catch(() => {
@@ -141,10 +146,22 @@ function ProjectLandingPage() {
         const key = table._id || table.tableId;
         const index = prev.findIndex((current) => (current._id || current.tableId) === key);
         if (index === -1) {
-          return [...prev, { _id: table._id, tableId: table.tableId, status: table.status }];
+          return [...prev, {
+            _id: table._id,
+            tableId: table.tableId,
+            displayName: table.displayName,
+            capacity: table.capacity,
+            status: table.status,
+            reservation: table.reservation || null,
+          }];
         }
         const next = [...prev];
-        next[index] = { ...next[index], status: table.status };
+        next[index] = {
+          ...next[index],
+          status: table.status,
+          // A booking's time matters as much as its status: keep it on the chart.
+          reservation: table.reservation || null,
+        };
         return next;
       });
     };
@@ -180,7 +197,26 @@ function ProjectLandingPage() {
     const howPin = root?.querySelector('.lwc-how-pin') || null;
     const howRows = Array.from(root?.querySelectorAll('.lwc-how-pin .lwc-docket-row') || []);
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A thumb has no cursor, so the wall cannot answer a pointer that is never there: on
+    // touch the drift is written from the scroll instead (see the paint loop).
+    const coarsePointer = window.matchMedia('(hover: none)').matches;
     let frame = 0;
+    // Whether a stage is actually held. Phones scroll the docket straight past, so the
+    // loop has to measure that section from its own position rather than from a pin that
+    // is not there — which is also why `--hero-p` used to jump to 1 on the first pixel of
+    // scroll and leave the door standing open. Read on mount and on resize, never per frame.
+    let heroHeld = false;
+    let howHeld = false;
+    const readHold = () => {
+      const held = (node) => {
+        if (!node) return false;
+        const position = window.getComputedStyle(node).position;
+        return position === 'sticky' || position === '-webkit-sticky';
+      };
+      heroHeld = held(hero);
+      howHeld = held(howPin?.querySelector('.lwc-how-stage'));
+    };
+    readHold();
 
     const paint = () => {
       frame = 0;
@@ -208,8 +244,16 @@ function ProjectLandingPage() {
         // exactly as the page starts to move again, with no held-but-empty scroll.
         const pinHeight = pin?.offsetHeight || heroHeight;
         const travel = Math.max(1, pinHeight - viewportHeight);
-        const progress = Math.min(1, Math.max(0, y / travel));
+        // Held: progress along the pin. Not held (phones): progress as the hero itself
+        // slides up under the header, so the door still opens instead of snapping to 1.
+        const progress = heroHeld
+          ? Math.min(1, Math.max(0, y / travel))
+          : Math.min(1, Math.max(0, -hero.getBoundingClientRect().top / Math.max(1, heroHeight * 0.72)));
         hero.style.setProperty('--hero-p', progress.toFixed(4));
+        if (coarsePointer && windowRef.current) {
+          // The tilt the cursor gives a desktop, driven by the scroll on a phone.
+          windowRef.current.style.setProperty('--tilt-y', `${((progress - 0.5) * 2.4).toFixed(2)}deg`);
+        }
       }
 
       if (galleryPin && !reduceMotion) {
@@ -231,9 +275,20 @@ function ProjectLandingPage() {
         const along = Math.min(1, Math.max(0, -rect.top / travel));
         howPin.style.setProperty('--how-p', along.toFixed(4));
         howRows.forEach((row, index) => {
-          const printed = along >= 0.02 + index * 0.24 ? 'true' : 'false';
-          if (row.dataset.printed !== printed) row.dataset.printed = printed;
+          // Held paper prints at fixed points along the pin. Where it is not held (phones:
+          // the receipt is taller than the screen) each row prints as it reaches the page.
+          const printed = howHeld
+            ? along >= 0.02 + index * 0.24
+            : row.getBoundingClientRect().top <= viewportHeight * 0.72;
+          const next = printed ? 'true' : 'false';
+          if (row.dataset.printed !== next) row.dataset.printed = next;
         });
+        if (coarsePointer) {
+          // Same drift the pointer writes, taken from how far the receipt has printed.
+          const sway = Math.sin(along * Math.PI);
+          howPin.style.setProperty('--mx', (sway * 0.55).toFixed(3));
+          howPin.style.setProperty('--my', ((along - 0.5) * 1.2).toFixed(3));
+        }
       }
 
       if (!reduceMotion) {
@@ -249,20 +304,24 @@ function ProjectLandingPage() {
     };
 
     const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(paint); };
+    const onResize = () => { readHold(); onScroll(); };
 
     paint();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
   useEffect(() => {
     const scene = windowRef.current;
-    if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    // Touch has no cursor to follow; its tilt is written from the scroll in the paint loop.
+    if (!scene
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || window.matchMedia('(hover: none)').matches) return undefined;
 
     const move = (event) => {
       const rect = scene.getBoundingClientRect();
@@ -293,7 +352,9 @@ function ProjectLandingPage() {
   // pin and read per layer, small enough that the drawing never slides out of frame.
   useEffect(() => {
     const pin = rootRef.current?.querySelector('.lwc-how-pin');
-    if (!pin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (!pin
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || window.matchMedia('(hover: none)').matches) return undefined;
 
     let frame = 0;
     let nextX = 0;
@@ -381,6 +442,29 @@ function ProjectLandingPage() {
       // Hand over while the mist is at its brightest, so the café opens out of the mist instead of a cut.
       window.setTimeout(() => navigate('/cafe', { state: { fromLandingRide: true } }), 2200),
     ];
+  };
+
+  // The accepted booking comes back before the socket does, and even when there is no
+  // socket at all, so the chart marks the table reserved with its own time straight away.
+  const applyBooking = (bookedTable) => {
+    if (!bookedTable?.tableId) return;
+    const reservation = bookedTable.reservation
+      || (bookedTable.startsAt ? { startsAt: bookedTable.startsAt } : null);
+    setBooked({ tableId: bookedTable.tableId, reservation });
+    setTables((prev) => {
+      const base = prev && prev.length
+        ? prev
+        : Array.from({ length: 6 }, (_, index) => ({
+          tableId: `TBL-00${index + 1}`,
+          displayName: `Table ${index + 1}`,
+          capacity: 4,
+          status: 'unknown',
+          reservation: null,
+        }));
+      return base.map((table) => (table.tableId === bookedTable.tableId
+        ? { ...table, status: 'reserved', reservation }
+        : table));
+    });
   };
 
   const openBooking = (tableId = '', startsAt = '') => {
@@ -659,7 +743,7 @@ function ProjectLandingPage() {
 
       <GuestJourney />
 
-      <FloorPlanner tables={tables} floor={floor} profile={profile} onBook={openBooking} />
+      <FloorPlanner tables={tables} floor={floor} profile={profile} onBook={openBooking} booked={booked} />
 
       <section className="lwc-intro" id="the-room" aria-labelledby="lwc-room-title" data-reveal>
         <h2 id="lwc-room-title">A small room, warm plates, and no reason to rush the afternoon.</h2>
@@ -716,6 +800,7 @@ function ProjectLandingPage() {
         <BookingModal
           initialTableId={bookingTable}
           initialStartsAt={bookingStartsAt}
+          onBooked={applyBooking}
           onClose={() => {
             setBookingOpen(false);
             setBookingTable('');

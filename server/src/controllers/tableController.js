@@ -79,7 +79,7 @@ export const getTables = async (req, res, next) => {
     if (expiredReservations.length) {
       const io = req.app.get('io');
       if (io) tables.filter((table) => expiredReservations.some(({ _id }) => _id.equals(table._id)))
-        .forEach((table) => io.emit('table:statusUpdate', table));
+        .forEach((table) => io.emit('table:statusUpdate', publicTable(table)));
     }
     const publicTables = tables.map(publicTable);
     res.json({ success: true, data: publicTables, tables: publicTables });
@@ -192,7 +192,7 @@ export const createTableReservation = async (req, res, next) => {
       table.status = 'reserved';
       table.reservation = reservation;
       const io = req.app.get('io');
-      if (io) io.emit('table:statusUpdate', table);
+      if (io) io.emit('table:statusUpdate', publicTable(table));
       return res.status(201).json({ success: true, data: table, message: 'Your table is reserved.' });
     }
 
@@ -215,7 +215,7 @@ export const createTableReservation = async (req, res, next) => {
       .populate('currentQrToken')
       .populate('activeOrders');
     const io = req.app.get('io');
-    if (io) io.emit('table:statusUpdate', populatedTable || table);
+    if (io) io.emit('table:statusUpdate', publicTable(populatedTable || table));
     return res.status(201).json({ success: true, data: populatedTable || table, message: 'Your table is reserved.' });
   } catch (error) {
     next(error);
