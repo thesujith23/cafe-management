@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { sounds } from '../utils/sound';
 import Modal from '../components/common/Modal';
+import CafeNotice from '../components/cafe/CafeNotice';
 import CafeScene from '../components/cafe/CafeScene';
 import CafeTour from '../components/cafe/CafeTour';
 import TOUR_STOPS from '../config/cafeTourStops';
@@ -362,6 +363,17 @@ const CafePage = () => {
     }
   };
 
+  // The tour ends in "Order as a guest", and that must work whatever the floor looks
+  // like. A free table wins; otherwise the seated table with the fewest tickets takes
+  // the order; a table held for a later booking is never offered.
+  const pickGuestTable = useCallback(() => {
+    const usable = tables.filter((table) => table.isActive !== false && table.status !== 'reserved' && table.status !== 'maintenance');
+    const free = usable.find((table) => table.status === 'available');
+    if (free) return free.tableId;
+    const seated = [...usable].sort((a, b) => (a.activeOrders?.length || 0) - (b.activeOrders?.length || 0));
+    return seated[0]?.tableId || null;
+  }, [tables]);
+
   const beginSceneShowcase = useCallback((place, tableId = null, point = null) => {
     // A click is the visitor taking the wheel: the guide steps aside first.
     tourTouchedRef.current = true;
@@ -699,7 +711,14 @@ const CafePage = () => {
           onClose={endTour}
           onOrder={() => {
             endTour();
-            openTable(tables[0]?.tableId || 'TBL-001');
+            const guestTableId = pickGuestTable();
+            if (guestTableId) {
+              openTable(guestTableId);
+            } else {
+              setStationPopup('menu');
+              setMenuToken(null);
+              setTableMenuError('Every table is held for a booking right now. Free a table from the staff console and the menu will open.');
+            }
           }}
         />
       )}
@@ -750,11 +769,11 @@ const CafePage = () => {
       {stationPopup && <div className="cafe-popover-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStationPopup(null); }}>
         <section ref={stationPopupRef} tabIndex={-1} className={`cafe-station-popover ${stationPopup === 'menu' ? 'menu-popover' : 'service-popover'}`} role="dialog" aria-modal="true" aria-labelledby="station-popup-title">
           <header><span className="station-icon kitchen">{stationPopup === 'kitchen' ? <ChefHat size={17} /> : stationPopup === 'menu' ? <Coffee size={17} /> : stationPopup === 'reservation' ? <CalendarDays size={17} /> : <ShoppingBag size={17} />}</span><div><h2 id="station-popup-title">{stationPopup === 'menu' ? 'Order at your table' : stationPopup === 'reservation' ? 'Reserved table' : 'Counter · ticket desk'}</h2></div><button type="button" aria-label="Close café window" onClick={() => setStationPopup(null)}><X size={18} /></button></header>
-          {stationPopup === 'menu' ? openingTableMenu ? <div className="reservation-notice" role="status">Opening your table menu…</div> : tableMenuError ? <div className="reservation-notice" role="alert"><p>{tableMenuError}</p><button type="button" onClick={() => setStationPopup(null)}>Close</button></div> : menuToken ? <iframe className="cafe-menu-frame" title="Little Window Café table menu" src={`/table/${encodeURIComponent(menuToken)}`} /> : null : stationPopup === 'reservation' ? <div className="reservation-notice"><span><CalendarDays size={19} /></span><h3>{reservedTable?.displayName || reservedTable?.tableId}</h3><p>This table is reserved for a future visit. Choose another table to order.</p>{reservedTable?.reservation?.startsAt && <small>{new Date(reservedTable.reservation.startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>}<button type="button" onClick={() => setStationPopup(null)}>Choose another table</button></div> : <div className="order-panel-content">
+          {stationPopup === 'menu' ? openingTableMenu ? <div className="cafe-notice is-loading" role="status"><span className="cafe-notice-icon"><Coffee size={19} /></span><div className="cafe-notice-copy"><h3>Opening your table menu…</h3><p>Setting the table for {selectedTableName}.</p></div></div> : tableMenuError ? <CafeNotice icon={Utensils} title="This table can’t open the menu" actionLabel="Pick another table" onAction={() => setStationPopup(null)}>{tableMenuError}</CafeNotice> : menuToken ? <iframe className="cafe-menu-frame" title="Little Window Café table menu" src={`/table/${encodeURIComponent(menuToken)}`} /> : null : stationPopup === 'reservation' ? <CafeNotice icon={CalendarDays} title={`${reservedTable?.displayName || reservedTable?.tableId || 'This table'} is held for a booking`} actionLabel="Pick another table" onAction={() => setStationPopup(null)}>Nobody is seated yet, so this seat is closed to ordering.{reservedTable?.reservation?.startsAt ? ` It is held for ${new Date(reservedTable.reservation.startsAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : ''}</CafeNotice> : <div className="order-panel-content">
             <div className="order-filter-bar" role="tablist" aria-label="Filter orders by status">
               {[['all', 'All'], ['new', 'At counter'], ['confirmed', 'In kitchen'], ['preparing', 'Cooking'], ['ready', 'Ready']].map(([filter, label]) => <button type="button" role="tab" aria-selected={orderFilter === filter} className={orderFilter === filter ? 'is-active' : ''} onClick={() => setOrderFilter(filter)} key={filter}>{label}<span>{orderCounts[filter]}</span></button>)}
             </div>
-            {orderActionError && <p className="station-action-error" role="alert">{orderActionError}</p>}
+            {orderActionError && <CafeNotice compact title="That did not go through" actionLabel="Try again" onAction={() => setOrderActionError('')}>{orderActionError}</CafeNotice>}
             <div className="station-order-list">
               {filteredOrders.length ? filteredOrders.map((order) => <article className={`station-order-card ${order.preparationStatus === 'preparing' ? 'is-cooking' : ''} ${order.preparationStatus === 'ready' ? 'is-ready' : ''}`} key={order._id}>
                 <div className="station-order-meta"><strong>{orderName(order)}{orderTableLabel(order) ? ` · ${orderTableLabel(order)}` : ''}</strong><span>{orderStageLabel(order)}</span></div>

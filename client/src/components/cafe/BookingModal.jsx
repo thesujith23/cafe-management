@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, Clock3, Users, X } from 'lucide-react';
 import { tableApi } from '../../api/apiServices';
+import CafeNotice from './CafeNotice';
 import { toLocalInput } from '../../utils/formatters';
 import '../../styles/cafe-world.css';
 
@@ -105,7 +106,7 @@ const BookingModal = ({ onClose, onBooked, initialTableId = '', initialStartsAt 
               </select><ChevronDown size={14} /></i></label>
               <label className="booking-field booking-field-icon"><span>Anything we should know?</span><i><Clock3 size={15} /><input name="notes" value={form.notes} onChange={updateForm} maxLength="300" placeholder="Optional note" /></i></label>
             </div>
-            {error && <p className="booking-error" role="alert">{error}</p>}
+            {error && <CafeNotice compact title="That booking did not go through" actionLabel="Try again" onAction={() => setError('')}>{error}</CafeNotice>}
             <button className="booking-submit" type="submit" disabled={submitting || loadingTables || !availableTables.length}>{submitting ? 'Saving your table…' : 'Reserve this table'}</button>
             <small className="booking-footnote">Reservations are held against live table availability for the next 90 days.</small>
           </form>

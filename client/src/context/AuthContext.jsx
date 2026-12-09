@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { authApi } from '../api/apiServices';
+import { readStoredToken, saveStoredToken, clearStoredToken } from '../api/axios';
 
 const AuthContext = createContext(null);
 
@@ -8,15 +9,24 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Check current session on mount
+  // Check the session on mount, but only when this browser holds one. A first-time
+  // visitor has no token, so probing /auth/me would just earn a 401 in the console for
+  // every glance at the public site.
   useEffect(() => {
+    if (!readStoredToken()) {
+      setLoading(false);
+      return;
+    }
     const checkAuth = async () => {
       try {
         const response = await authApi.getMe();
         if (response.success && response.data?.user) {
           setUser(response.data.user);
+        } else {
+          clearStoredToken();
         }
       } catch {
+        clearStoredToken();
         setUser(null);
       } finally {
         setLoading(false);
@@ -41,6 +51,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const response = await authApi.login({ email, password });
     if (response.success && response.data?.user) {
+      saveStoredToken(response.data.token);
       setUser(response.data.user);
       return response.data.user;
     }
@@ -53,6 +64,7 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // Logout even if network error
     } finally {
+      clearStoredToken();
       setUser(null);
       toast.success('Signed out');
     }

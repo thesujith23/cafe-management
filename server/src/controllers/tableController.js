@@ -62,6 +62,18 @@ export const getTables = async (req, res, next) => {
   }
 
   try {
+    // A table left marked occupied with no live orders and no seated guest is stale
+    // bookkeeping, usually from an order that was cleared elsewhere. Releasing it keeps
+    // the floor honest — and keeps at least one table free to order from.
+    await DiningTable.updateMany(
+      {
+        status: 'occupied',
+        activeOrders: { $size: 0 },
+        'currentCustomer.checkedInAt': { $exists: false },
+      },
+      { $set: { status: 'available' } },
+    ).catch(() => {});
+
     const expiredReservations = await DiningTable.find({
       status: 'reserved',
       'reservation.startsAt': { $lt: expiredBefore },
@@ -104,8 +116,19 @@ export const createVirtualTableToken = async (req, res, next) => {
   try {
     const table = await DiningTable.findOne({ tableId, isActive: true });
     if (!table) return res.status(404).json({ success: false, message: 'Table not found.' });
-    if (table.status !== 'available') {
-      return res.status(409).json({ success: false, message: 'This table is not available. Choose another table.' });
+    // A guest sitting at a table must be able to order — that being taken is what
+    // "occupied" means. Only a table held for a later booking is closed to ordering.
+    if (table.status === 'reserved') {
+      return res.status(409).json({
+        success: false,
+        message: 'That table is held for a booking. Pick a free table and the menu will open.',
+      });
+    }
+    if (!['available', 'occupied'].includes(table.status)) {
+      return res.status(409).json({
+        success: false,
+        message: 'That table is closed right now. Pick another table.',
+      });
     }
 
     const token = QRToken.generateToken();

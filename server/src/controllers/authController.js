@@ -81,10 +81,11 @@ export const login = async (req, res, next) => {
     const token = generateToken(user._id);
     setTokenCookie(res, token);
 
-    // The session lives in the httpOnly cookie; the body carries the profile only.
+    // The cookie is the primary session. The same token is also returned so a client on
+    // another origin can send it as a Bearer header when its browser blocks the cookie.
     res.json({
       success: true,
-      data: { user: user.toJSON() },
+      data: { user: user.toJSON(), token },
     });
   } catch (error) {
     next(error);

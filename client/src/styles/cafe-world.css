@@ -300,6 +300,26 @@
 .cafe-help-list strong { color: #2f3b32; font: 600 13px var(--cafe-font-mono); letter-spacing: .02em; }
 .cafe-help-list span { color: #736c5e; font: 12px/1.55 var(--cafe-font-mono); }
 .cafe-help-foot { margin: 18px 0 0; padding-top: 12px; border-top: 1px dashed #eae2d1; color: #938b7b; font: 11px var(--cafe-font-mono); }
+
+/* One notice card for every "this did not work" moment: table menu, reserved
+   seat, order action and the booking form. Same card, different words. */
+.cafe-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 13px; align-items: start; margin: 18px; padding: 16px 17px; color: #4a4336; background: #f8f4ec; border: 1px solid #e9dfcd; border-left: 4px solid #c2633f; border-radius: 12px; box-shadow: 0 2px 0 rgba(58, 51, 40, .04); }
+.cafe-notice-icon { display: grid; place-items: center; width: 34px; height: 34px; color: #b3552f; background: #f6e6dd; border-radius: 9px; }
+.cafe-notice-copy h3 { margin: 0 0 5px; color: #3b3730; font: 600 16px var(--lw-display, 'Bricolage Grotesque', sans-serif); letter-spacing: -.015em; }
+.cafe-notice-copy p { margin: 0; color: #736c5e; font-size: 12px; line-height: 1.55; }
+.cafe-notice-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.cafe-notice-actions button { min-height: 34px; padding: 7px 13px; border-radius: 8px; font: 11px var(--cafe-font-mono); cursor: pointer; }
+.cafe-notice-primary { color: #f6f1e6; background: #3b5b47; border: 1px solid #2f4a3a; }
+.cafe-notice-primary:hover { background: #33513f; }
+.cafe-notice-secondary { color: #4a5b50; background: #f2ece1; border: 1px solid #e3d9c6; }
+.cafe-notice-secondary:hover { background: #ece4d6; }
+.cafe-notice.is-loading { border-left-color: #c8a06a; }
+.cafe-notice.is-loading .cafe-notice-icon { color: #8a6a3e; background: #f3ebdb; }
+.cafe-notice.is-compact { margin: 0 0 12px; padding: 11px 12px; gap: 10px; border-radius: 10px; }
+.cafe-notice.is-compact .cafe-notice-icon { width: 26px; height: 26px; border-radius: 7px; }
+.cafe-notice.is-compact .cafe-notice-copy h3 { font-size: 13px; margin-bottom: 3px; }
+.cafe-notice.is-compact .cafe-notice-copy p { font-size: 11px; }
+.cafe-notice.is-compact .cafe-notice-actions button { min-height: 30px; padding: 5px 11px; font-size: 10px; }
 .cafe-table-choice-close,
 .cafe-scene-showcase > button { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; color: #777062; background: rgba(235, 235, 222, .76); border: 1px solid #f3ecdf; border-radius: 8px; cursor: pointer; transition: background .18s ease, transform .18s ease; }
 .cafe-table-choice-close:hover,
