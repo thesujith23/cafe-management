@@ -93,6 +93,9 @@ const FloorPlanner = ({ tables, floor, profile, onBook, booked = null }) => {
   const stale = Boolean(chosen && chosen.status && chosen.status !== 'available' && chosen.status !== 'unknown');
   const pickedTable = stale ? null : chosen;
   const pickId = pickedTable ? picked : '';
+  // The booking this tab just made: the card keeps it instead of falling back to
+  // "No table yet" the moment the pick is released as reserved.
+  const heldOnly = held && !pickedTable ? held : null;
   // A table this tab just booked is also "stale" (it is reserved now), so the booking's
   // own confirmation comes first and the refusal only speaks for someone else's change.
   const hintText = hint || (heldOnly
@@ -107,9 +110,6 @@ const FloorPlanner = ({ tables, floor, profile, onBook, booked = null }) => {
     : '';
   const pickedRow = pickedTable ? ROW_LABEL[pickedIndex < 3 ? 0 : 1] : '';
   const slotLabel = slot ? formatTimeOnly(new Date(slot)) : '';
-  // The booking this tab just made: the card keeps it instead of falling back to
-  // "No table yet" the moment the pick is released as reserved.
-  const heldOnly = held && !pickedTable ? held : null;
   const cardNumber = pickedTable ? pickedNumber : (heldOnly ? heldOnly.number : '');
   const cardRow = pickedTable ? pickedRow : (heldOnly ? heldOnly.row : '');
   // A held time stays on the row in its own colour: nobody could sit down for it, either
